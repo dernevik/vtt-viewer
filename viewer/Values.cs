@@ -8,7 +8,7 @@ record Operand(string Text, string? Note = null, bool Unknown = false)
     public static Operand Missing(string reason) => new(reason, Unknown: true);
 }
 
-enum LineKind { Assignment, Declaration, Duration, Comparison, Option, Argument, Return }
+enum LineKind { Assignment, Declaration, Duration, Comparison, Option, Argument, Return, Diagnostic, Message, Code }
 
 record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = null,
                  string? Caption = null, string? Operator = null)
@@ -118,6 +118,28 @@ static partial class Values
         string label;
         switch (tag)
         {
+            case "diagservice":
+                return Diagnostic(e);
+            case "comment":
+                label = "Comment";
+                partial = Field(e, "title") == null || !Only(e, "title", "active");
+                break;
+            case "report" or "caplinline":
+                bool code = tag == "caplinline";
+                label = code ? "Inline CAPL · source only" : "Report";
+                string payload = code ? "code" : "text";
+                var content = One(e, payload);
+                var message = content is { HasElements: false } && !string.IsNullOrWhiteSpace(content.Value)
+                    ? new Operand(content.Value) : Operand.Missing("Missing or unsupported " + payload);
+                lines.Add(new(code ? LineKind.Code : LineKind.Message, null, message));
+                partial = code ? !Only(e, "title", "active", "code") : !Only(e, "title", "active", "text", "object");
+                if (!code)
+                {
+                    int index = 0;
+                    foreach (var obj in e.Elements(Ns+"object"))
+                        lines.Add(new(LineKind.Argument, null, Read(obj), Caption: $"Object {++index}"));
+                }
+                break;
             case "variables":
                 label = "Variables";
                 partial = !Only(e, "title", "active", "variable_definition");

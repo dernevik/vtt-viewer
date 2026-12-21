@@ -39,6 +39,9 @@ static class Report
             .value{display:block;margin:.25rem 0 0 1.2rem;font: .92rem/1.6 Consolas,monospace;white-space:pre-wrap}
             .value small{font: .8rem system-ui;color:#52657a}
             .value .issue{color:#9a370a}
+            [data-kind="Code"]{padding:.75rem;background:#182f42;color:#edf6ff;border-radius:4px;tab-size:4}
+            [data-kind="Code"] .issue{color:#ffd4a6}
+            [data-tag="comment"]>summary,[data-kind="Message"]{white-space:pre-wrap;color:#405870}
             [data-status="Inactive"]{border-left-color:#ac4556}
             [data-status="Inherited"]>summary{color:#586674}
             [data-tag="if"],[data-tag="else"],[data-tag="elseif"],[data-tag="for"],[data-tag="foreach"],[data-tag="while"]{border-left-color:#775797}

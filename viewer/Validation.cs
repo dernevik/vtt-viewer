@@ -38,6 +38,11 @@ static class Validation
             var title = node.Element(ns+"title")?.Value.Trim();
             if (string.IsNullOrEmpty(title)) title = node.Element(ns+"name")?.Value.Trim();
             int rows = tag switch {
+                "diagservice" => node.Elements().Where(c => c.Name.Namespace == ns &&
+                    c.Name.LocalName is not ("title" or "active")).Sum(c =>
+                        c.Name.LocalName is "diagrequest" or "diagresponse" ? Math.Max(1, c.Elements().Count()) : 1),
+                "report" => 1 + node.Elements(ns+"object").Count(),
+                "caplinline" => 1,
                 "variables" => node.Elements(ns+"variable_definition").Count(),
                 "parameters" => node.Elements(ns+"parameter_definition").Count(),
                 "tttestcase" or "tttestcaselist" or "nettestcase" or "nettestcaselist" or "capltestcase" =>

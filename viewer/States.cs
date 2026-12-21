@@ -23,6 +23,11 @@ static partial class Values
         return time == null || !Only(time, "value", "unit") || unit == null;
     }
 
+    static string? ComparisonSymbol(string tag) => tag switch {
+        "eq" => "==", "ne" => "!=", "lt" => "<", "le" => "<=",
+        "gt" => ">", "ge" => ">=", _ => null
+    };
+
     static ValueLine Comparison(XElement node)
     {
         ValueLine Unknown(string what) => new(LineKind.Comparison, null, Operand.Missing(what));
@@ -48,10 +53,7 @@ static partial class Values
         var lhs = left.Name == Ns+"value" ? Read(left) : Leaf(left);
         if (op.Name == Ns+"range" || op.Name == Ns+"one_of")
             return CompoundComparison(lhs, op);
-        var symbol = op.Name.LocalName switch {
-            "eq" => "==", "ne" => "!=", "lt" => "<", "le" => "<=",
-            "gt" => ">", "ge" => ">=", _ => null
-        };
+        var symbol = ComparisonSymbol(op.Name.LocalName);
         if (symbol == null)
             return new(LineKind.Comparison, lhs, Operand.Missing("Unsupported " + op.Name.LocalName), Operator: "?");
         return new(LineKind.Comparison, lhs, rhs, Operator: symbol);

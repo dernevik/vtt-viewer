@@ -88,6 +88,25 @@ try {
     [xml]$callOnly = [IO.File]::ReadAllText($out)
     Assert-Review ($callOnly.SelectNodes('//details[@data-tag="tttestcase"]').Count -eq 1 -and $callOnly.SelectNodes('//details/a').Count -eq 0) 'Dangling definition link'
 
+    [xml]$messages = Read-Review (Join-Path $PSScriptRoot 'fixtures\diagnostics.vtt')
+    $services = $messages.SelectNodes('//details[@data-tag="diagservice"]/summary')
+    Assert-Review ($services.Count -eq 3) 'Lost diagnostic services'
+    $fields = $services[0].SelectNodes('span[@data-kind]').InnerText
+    Assert-Review (($fields[0..4] -join '|') -ceq 'Service Bench / Gauge / ReadChannel / Read (short path)|Timeout 1.25 s|P2 24 ms|P2 extended 0.4 s|Sending mode Demo mode') 'Diagnostic options or timing'
+    Assert-Review (($fields[5..7] -join '|') -ceq 'Request bytes Channel : 00 0A|Request physical Offset : -2|Response Reply') 'Request fields'
+    Assert-Review ($fields[8] -ceq 'Response physical Bench / Gauge / ReadChannel / Reply / Value / Scaled (short path) <= 8.00') 'Diagnostic comparison'
+    Assert-Review ($fields[9] -ceq 'Response physical Mode == Ready (value table)') 'Diagnostic value table'
+    Assert-Review ($fields[10] -ceq 'Copy response $reading (declared in Test case) ← Value') 'Diagnostic copy direction'
+    Assert-Review ($services[1].InnerText.Contains('Response No fields specified')) 'Empty response'
+    Assert-Review ($services[2].InnerText -match 'Incomplete.*unrecognized diagnostic path.*Unsupported future') 'Unsupported diagnostic'
+    Assert-Review ($messages.SelectSingleNode('//details[@data-tag="comment"]/summary').InnerText.Contains('Keep <limits> & readings separate')) 'Comment'
+    $reports = $messages.SelectNodes('//details[@data-tag="report"]/summary')
+    Assert-Review ($reports[0].InnerText -match 'Gauge <sample> = %d & %d.*Object 1.*reading.*Object 2 Signal Rig::Count') 'Report text or object order'
+    Assert-Review ($reports[1].InnerText -match 'Incomplete.*unresolved variable') 'Unknown report variable'
+    $code = $messages.SelectSingleNode('//details[@data-tag="caplinline" and @data-status="Inactive"]/summary/span[@data-kind="Code"]')
+    Assert-Review ($code.InnerText.Contains("`n  write(") -and $code.InnerText.Contains('</summary><script>unsafe()</script>')) 'CAPL literal or indentation'
+    Assert-Review ($messages.SelectNodes('//script').Count -eq 0) 'CAPL markup escaped incorrectly'
+
     [xml]$operations = Read-Review (Join-Path $PSScriptRoot 'fixtures\operations.vtt')
     $calls = $operations.SelectNodes('//details[@data-tag="ttfunction"]/summary')
     Assert-Review ($calls[0].InnerText.Contains('local name and parameter types match')) 'Local function lookup'

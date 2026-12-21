@@ -28,9 +28,12 @@ For examples of incomplete operands, variable scope and function lookup, render 
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt local-output/values.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/calls.vtt local-output/calls.html
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/diagnostics.vtt local-output/diagnostics.html
 ```
 
 Case references show the invocation ID and typed arguments. Expand a call to follow a matching definition in the report. Case lists retain the source value order, range settings and structured list references. No combinations are generated or executed. External cases have the same **External** badge as external functions.
+
+Diagnostic summaries distinguish request parameters, response checks, copy destinations and timing settings. They describe what the test specifies. Comments and inline CAPL appear as text. Reports show the original message and its ordered objects without substituting values.
 
 ### Navigate or narrow a report
 

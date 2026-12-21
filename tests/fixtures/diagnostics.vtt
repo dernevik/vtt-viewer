@@ -1,0 +1,49 @@
+<tt xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tc>
+    <title>Read a simulated gauge</title>
+    <variables>
+      <variable_definition><name>reading</name><type>int</type><source><const>0</const></source></variable_definition>
+    </variables>
+    <comment><title>Keep &lt;limits&gt; &amp; readings separate</title></comment>
+    <diagservice>
+      <title>Read the selected channel</title>
+      <service>DiaObj_BEGIN_OF_OBJECT|3|2|Bench|Gauge|ReadChannel|||1||Read|END_OF_OBJECT_DiaObj|</service>
+      <timeout><value><const>1.25</const></value><unit>s</unit></timeout>
+      <p2><value><const>24</const></value><unit>ms</unit></p2>
+      <p2ext><value><const>0.4</const></value><unit>s</unit></p2ext>
+      <sendingmode><enum>Demo mode</enum></sendingmode>
+      <diagrequest>
+        <diagparam><qualifier>Channel</qualifier><bytesequence><const>00 0A</const></bytesequence></diagparam>
+        <diagparam><qualifier>Offset</qualifier><phys><const>-2</const></phys></diagparam>
+      </diagrequest>
+      <diagresponse>
+        <primitive>Reply</primitive>
+        <diagparam>
+          <qualifier>DiaVal_BEGIN_OF_OBJECT|3|2|Bench|Gauge|ReadChannel|Reply|Value|1||Scaled|END_OF_OBJECT_DiaVal|</qualifier>
+          <phys><le><const>8.00</const></le></phys>
+        </diagparam>
+        <diagparam><qualifier>Mode</qualifier><phys><eq><valuetable_entry>Ready</valuetable_entry></eq></phys></diagparam>
+        <diagparam_read><qualifier>Value</qualifier><copytovar><variable>reading</variable></copytovar></diagparam_read>
+      </diagresponse>
+    </diagservice>
+    <report>
+      <text>Gauge &lt;sample&gt; = %d &amp; %d</text>
+      <object><variable>reading</variable></object>
+      <object><dbobject>DBSignal_BEGIN_OF_OBJECT|2|Rig|Count|END_OF_OBJECT_DBSignal</dbobject></object>
+    </report>
+    <caplinline>
+      <title>Illustrative text</title><active>false</active>
+      <code><![CDATA[if (x < 7) {
+  write("</summary><script>unsafe()</script>");
+}]]></code>
+    </caplinline>
+    <diagservice>
+      <service>Query</service><diagrequest/><diagresponse/>
+    </diagservice>
+    <diagservice>
+      <service>Unknown|format</service><diagrequest/>
+      <diagresponse><diagparam><qualifier>Limit</qualifier><phys><future><const>1</const></future></phys></diagparam></diagresponse>
+    </diagservice>
+    <report><text>Missing object %d</text><object><variable>absent</variable></object></report>
+  </tc>
+</tt>
