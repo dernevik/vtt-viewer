@@ -66,10 +66,11 @@ static class Report
             foreach (var line in item.Values.Lines)
             {
                 html.Append($" <span class=\"value\" data-kind=\"{line.Kind}\">");
+                if (line.Caption != null) html.Append($"<b>{Escape(line.Caption)} </b>");
                 if (line.Target != null)
                 {
                     WriteOperand(line.Target, html);
-                    html.Append(line.Kind == LineKind.Declaration ? " initially " : " ← ");
+                    html.Append(' ').Append(Escape(line.Operator ?? (line.Kind == LineKind.Declaration ? "initially" : "←"))).Append(' ');
                 }
                 WriteOperand(line.Value, html, line.Unit);
                 html.Append("</span>");

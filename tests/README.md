@@ -4,6 +4,8 @@ This area is for publicly shareable, entirely synthetic VTT inputs and their exp
 
 From the repository root, run `dotnet build viewer -c Release` followed by `.\tests\structure.ps1` in PowerShell 7.7. This checks ordering, activation, unresolved calls, control flow, metadata, source escaping, repeatability, empty documents, invalid input and batch exit status.
 
+The same suite checks assignment order, object labels, lexical scope, precision and missing units in `values.vtt`. It checks comparison operators, await options and function signatures in `operations.vtt`, then verifies the synthetic automotive demo's first transition and warning count.
+
 Run `.\tests\render.ps1` to check the legacy XSLT paths. It renders a temporary copy of a synthetic fixture through both HTML paths and direct Markdown, checks output and DTD rejection, and removes its temporary directory. No test framework is required.
 
 Recommended coverage when supported: fixture hierarchy, test-case sequence, WAIT, SET, signal/variable values, diagnostics, unsupported-node visibility, malformed input, and HTML escaping. Add cases incrementally with descriptive names and a short comment describing what they prove.

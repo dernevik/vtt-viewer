@@ -8,16 +8,17 @@ record Operand(string Text, string? Note = null, bool Unknown = false)
     public static Operand Missing(string reason) => new(reason, Unknown: true);
 }
 
-enum LineKind { Assignment, Declaration, Duration }
+enum LineKind { Assignment, Declaration, Duration, Comparison, Option, Argument, Return }
 
-record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = null)
+record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = null,
+                 string? Caption = null, string? Operator = null)
 {
     public bool Incomplete => Target?.Unknown == true || Value.Unknown;
 }
 
 record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete);
 
-static class Values
+static partial class Values
 {
     static XElement? One(XElement? parent, string tag) =>
         parent?.Elements(Ns+tag).Take(2).ToArray() is [var child] ? child : null;
@@ -34,6 +35,7 @@ static class Values
         foreach (var owner in node.Ancestors())
         {
             var definitions = owner.Elements(Ns+"variables").Elements(Ns+"variable_definition")
+                .Concat(owner.Elements(Ns+"parameters").Elements(Ns+"parameter_definition"))
                 .Where(d => Field(d, "name") == name).Take(2).ToArray();
             if (definitions.Length == 0) continue;
             if (definitions.Length > 1) return new("$"+name, "ambiguous declaration", true);
@@ -70,6 +72,11 @@ static class Values
         if (container == null || container.Elements().Take(2).ToArray() is not [var node])
             return Operand.Missing("Missing or multiple operands");
         if (!sink && node.Name == Ns+"value") return Read(node);
+        return Leaf(node, sink);
+    }
+
+    static Operand Leaf(XElement node, bool sink = false)
+    {
         if (node.Name.Namespace != Ns)
             return Operand.Missing("Unsupported " + node.Name);
         if (node.HasElements) return Operand.Missing("Unsupported " + node.Name.LocalName);
@@ -120,27 +127,39 @@ static class Values
                 partial = !Only(e, "sink", "source", "active", "title");
                 break;
             case "set":
-            case "statechange":
-                label = tag == "set" ? "Set" : "State change · inputs only";
-                partial = tag == "statechange" || !Only(e, "title", "active", "in");
+                label = "Set";
+                partial = !Only(e, "title", "active", "in");
                 foreach (var input in e.Elements(Ns+"in"))
-                {
-                    partial |= !Only(input, "assignment") || !input.HasElements;
-                    foreach (var a in input.Elements(Ns+"assignment"))
-                    {
-                        lines.Add(Assignment(a));
-                        partial |= !Only(a, "sink", "source");
-                    }
-                }
+                    partial |= AddInputs(input, lines);
                 partial |= lines.Count == 0;
                 break;
             case "wait":
                 label = "Wait";
                 var time = One(e, "time");
-                var unit = Field(time, "unit");
-                lines.Add(new(LineKind.Duration, null, Read(One(time, "value")), unit ?? "unit unspecified"));
-                partial = !Only(e, "title", "active", "time") || time == null ||
-                    !Only(time, "value", "unit") || unit == null;
+                partial = !Only(e, "title", "active", "time");
+                partial |= AddDuration(time, lines, null);
+                break;
+            case "compare":
+                label = "Condition";
+                lines.Add(Comparison(e));
+                partial = false;
+                break;
+            case "statechange" or "statecheck" or "awaitvaluematch":
+                return State(e, tag);
+            case "ttfunction" or "caplfunction" or "netfunction":
+                return Call(e, tag);
+            case "parameters":
+                label = "Parameters";
+                partial = !Only(e, "parameter_definition");
+                foreach (var parameter in e.Elements(Ns+"parameter_definition"))
+                {
+                    var type = Field(parameter, "type");
+                    var name = Field(parameter, "name");
+                    lines.Add(new(LineKind.Argument, null, name == null ? Operand.Missing("Missing parameter name") :
+                        new Operand("$"+name), Caption: type ?? "Unknown type"));
+                    partial |= type == null || !Only(parameter, "name", "type");
+                }
+                if (!e.HasElements) label = "Parameters · none";
                 break;
             default:
                 return null;

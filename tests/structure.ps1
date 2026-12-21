@@ -59,6 +59,24 @@ try {
     Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
     Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
 
+    [xml]$operations = Read-Review (Join-Path $PSScriptRoot 'fixtures\operations.vtt')
+    $calls = $operations.SelectNodes('//details[@data-tag="ttfunction"]/summary')
+    Assert-Review ($calls[0].InnerText.Contains('local name and parameter types match')) 'Local function lookup'
+    Assert-Review ($calls[1].InnerText.Contains('ambiguous local name')) 'Duplicate definition'
+    Assert-Review ($calls[2].InnerText.Contains('local signature mismatch')) 'Mismatched parameters'
+    Assert-Review ($calls[3].InnerText.Contains('unresolved call')) 'Missing definition'
+    $argsText = $operations.SelectNodes('//details[@data-tag="netfunction"]//span[@data-kind="Argument"]').InnerText
+    Assert-Review (($argsText -join '|') -ceq 'Arg 1 (string) <label>|Arg 2 (int) 0') 'Typed call arguments'
+    Assert-Review ($operations.SelectSingleNode('//span[@data-kind="Return"]').InnerText.Contains('$unknownReading (unresolved variable)')) 'CAPL return'
+    $comparisons = $operations.SelectNodes('//span[@data-kind="Comparison"]').InnerText
+    Assert-Review (($comparisons -join '|') -ceq 'Expect Signal Lab::Dial >= -2.50|Expect Signal Lab::Dial < 0|Expect 2 ? Unsupported future_operator|Match Signal Lab::Dial != 4') 'Comparison order or operator'
+    $options = $operations.SelectNodes('//span[@data-kind="Option"]').InnerText
+    Assert-Review (($options -join '|') -ceq 'Join AND|Await next update true') 'Await options'
+    [xml]$demo = Read-Review (Join-Path $PSScriptRoot '..\examples\demo_generic_automotive.vtt')
+    $transition = $demo.SelectNodes('(//details[@data-tag="statechange"])[1]/summary/span[@data-kind]')
+    Assert-Review (($transition.InnerText -join '|') -ceq 'SysVar Demo::Vehicle::Lighting::BrakePressed ← 1|Wait 175 ms|Expect SysVar Demo::Vehicle::Lighting::BrakeLampsOn == 1') 'State change order'
+    Assert-Review ($demo.SelectNodes('//summary/span[@class="warn"]').Count -eq 0) 'Uninterpreted demo step'
+
     $ns = 'http://www.vector-informatik.de/ITE/TestTable/1.0'
     [IO.File]::WriteAllText($inputFile, "<tt xmlns='$ns'/>")
     $empty = Read-Review $inputFile

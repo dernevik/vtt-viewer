@@ -18,7 +18,16 @@ The second example demonstrates nested fixtures, branches, loops, inactive cases
 
 The viewer preserves source order. It treats an explicit false or zero activation flag as disabling the subtree, including children marked active. Missing flags inherit the parent state. Conditions, loop iterations and calls are not evaluated.
 
-SET operations and state change inputs list assignments in order. The arrow points to the destination. Variable declarations show initial values. A reference such as `$delay` identifies the nearest matching declaration without substituting a runtime value. Waits retain the original value and unit. Expand an operation to check its source XML, including the full object path. See [design and limits](documentation/DESIGN.md).
+SET operations and state change inputs list assignments in order. The arrow points to the destination. Variable declarations show initial values. A reference such as `$delay` identifies the nearest matching declaration without substituting a runtime value. Waits retain the original value and unit. Expand an operation to check its source XML, including the full object path.
+
+State changes show inputs, delays and expected comparisons in source order. State checks and value matches show the operator, operands and any supported timing options. Function calls list typed arguments. Table functions can match a definition in the same file. External CAPL and .NET targets remain unresolved. See [design and limits](documentation/DESIGN.md).
+
+For examples of incomplete operands, variable scope and function lookup, render the synthetic cases with the same build.
+
+```powershell
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt local-output/values.html
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
+```
 
 ### Check a directory
 

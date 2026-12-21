@@ -39,8 +39,17 @@ static class Validation
             if (string.IsNullOrEmpty(title)) title = node.Element(ns+"name")?.Value.Trim();
             int rows = tag switch {
                 "variables" => node.Elements(ns+"variable_definition").Count(),
-                "assignment" or "wait" => 1,
-                "set" or "statechange" => node.Elements(ns+"in").Elements(ns+"assignment").Count(),
+                "parameters" => node.Elements(ns+"parameter_definition").Count(),
+                "ttfunction" or "netfunction" or "caplfunction" =>
+                    node.Elements(ns+"param").Count() + node.Elements(ns+"returnvalue").Count(),
+                "assignment" or "wait" or "compare" => 1,
+                "set" => node.Elements(ns+"in").Elements(ns+"assignment").Count(),
+                "statechange" => node.Elements(ns+"in").Elements(ns+"assignment").Count()
+                    + node.Elements(ns+"wait").Count() + node.Elements(ns+"resettime").Count()
+                    + node.Elements(ns+"expected").Elements(ns+"compare").Count(),
+                "statecheck" => node.Elements(ns+"expected").Elements(ns+"compare").Count(),
+                "awaitvaluematch" => node.Elements().Count(c => c.Name.Namespace == ns &&
+                    c.Name.LocalName is "timeout" or "compare" or "joincondition" or "await_nextupdate"),
                 _ => 0
             };
             expected.Enqueue((tag, false, section ? title ?? "" : "", status, rows));

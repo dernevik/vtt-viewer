@@ -1,0 +1,50 @@
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt>
+    <tc>
+      <title>Observe a dial</title>
+      <ttfunction>
+        <title>Prepare the probe</title><name>Prepare</name>
+        <param><type>int</type><value><const>4</const></value></param>
+      </ttfunction>
+      <netfunction>
+        <name>Record</name><class>Notebook</class><assembly>Example</assembly>
+        <param><type>string</type><value><const>&lt;label&gt;</const></value></param>
+        <param><type>int</type><value><const>0</const></value></param>
+      </netfunction>
+      <caplfunction>
+        <name>ReadDial</name>
+        <returnvalue><type>int</type><value><variable>unknownReading</variable></value></returnvalue>
+      </caplfunction>
+      <statecheck>
+        <title>Two thresholds</title>
+        <expected>
+          <compare><value><dbobject>DBSignal_BEGIN_OF_OBJECT|2|Lab|Dial|END_OF_OBJECT_DBSignal</dbobject></value><ge><const>-2.50</const></ge></compare>
+          <compare><value><dbobject>DBSignal_BEGIN_OF_OBJECT|2|Lab|Dial|END_OF_OBJECT_DBSignal</dbobject></value><lt><const>0</const></lt></compare>
+        </expected>
+      </statecheck>
+      <statecheck>
+        <expected><compare><value><const>2</const></value><future_operator><const>3</const></future_operator></compare></expected>
+      </statecheck>
+      <awaitvaluematch>
+        <timeout><value><const>0.75</const></value><unit>s</unit></timeout>
+        <joincondition><enum>AND</enum></joincondition>
+        <await_nextupdate><bool>true</bool></await_nextupdate>
+        <compare><dbobject>DBSignal_BEGIN_OF_OBJECT|2|Lab|Dial|END_OF_OBJECT_DBSignal</dbobject><ne><const>4</const></ne></compare>
+      </awaitvaluematch>
+      <ttfunction><name>Ambiguous</name></ttfunction>
+      <ttfunction><name>Prepare</name></ttfunction>
+      <ttfunction><name>Elsewhere</name></ttfunction>
+    </tc>
+  </tt>
+  <ttlib>
+    <function_definitions>
+      <function_definition>
+        <name>Prepare</name>
+        <parameters><parameter_definition><name>pause</name><type>int</type></parameter_definition></parameters>
+        <wait><time><value><variable>pause</variable></value><unit>ms</unit></time></wait>
+      </function_definition>
+      <function_definition><name>Ambiguous</name><parameters/></function_definition>
+      <function_definition><name>Ambiguous</name><parameters/></function_definition>
+    </function_definitions>
+  </ttlib>
+</ttroot>

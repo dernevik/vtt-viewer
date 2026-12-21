@@ -11,6 +11,12 @@ Keep the direct transforms available for operation-level comparisons. Extend the
 
 ## Values and assignments
 
-`Values.cs` constructs ordered value rows for the report. Constants keep their literal spelling. Variable references use exact names in the nearest enclosing container with a matching direct variables block. Duplicate names at that level are ambiguous. This is a lexical lookup and does not simulate assignments, control flow, activation or external data. Known system variable and database signal token layouts receive compact labels. These labels are for display only and may omit qualifiers. Unrecognized paths remain visible. Missing operands, expressions and unspecified wait units keep the operation marked incomplete.
+`Values.cs` constructs ordered value rows for the report. Constants keep their literal spelling. Variable references use exact names in the nearest enclosing container with matching variable or parameter declarations. Duplicate names at that level are ambiguous. This is a lexical lookup and does not simulate assignments, control flow, activation or external data. Known system variable and database signal token layouts receive compact labels. These labels are for display only and may omit qualifiers. Unrecognized paths remain visible. Missing operands, expressions and unspecified wait units keep the operation marked incomplete.
 
 Validation checks the number of rendered value rows for each recognized operation. The batch summary also compares assignments displayed with all assignment elements in successful source files. A row can contain a warning. A full count alone cannot establish operand correctness.
+
+## Comparisons and calls
+
+`States.cs` preserves state inputs, nested waits, expectations, reset timing and await options in document order. Comparisons support equality, inequality and the four relational operators. Unrecognized layouts and operators, including ranges and sets of alternatives, retain a warning and the original XML. The viewer does not infer a default comparison or evaluate a condition.
+
+`Calls.cs` lists function arguments and return fields in source order. For table functions it considers only direct function definitions in the document library. A unique exact name, matching ordered parameter types and no explicit deactivation on the definition give a local match. This does not verify execution or follow references across files. The viewer never loads referenced assemblies or calls CAPL. External targets count as incomplete even when the arguments are readable.

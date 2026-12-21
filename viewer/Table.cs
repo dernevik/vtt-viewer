@@ -87,9 +87,10 @@ static class Table
             {
                 label = values.Label;
                 unsupported = values.Incomplete;
+                if (tag is "ttfunction" or "netfunction" or "caplfunction" && title == name) title = "";
             }
-            else if (tag is "ttfunction" or "tttestcase" or "tttestcaselist" or "tttestsequence"
-                     or "netfunction" or "nettestcase" or "nettestcaselist" or "caplfunction" or "capltestcase")
+            else if (tag is "tttestcase" or "tttestcaselist" or "tttestsequence"
+                     or "nettestcase" or "nettestcaselist" or "capltestcase")
             {
                 label = tag + " · unresolved call";
                 if (name.Length > 0 && title != name) title += " · " + name;
