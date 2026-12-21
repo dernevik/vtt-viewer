@@ -1,0 +1,6 @@
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt/>
+  <ttlib><function_definitions>
+    <function_definition><name>Duplicate</name><parameters/><export>true</export></function_definition>
+  </function_definitions></ttlib>
+</ttroot>

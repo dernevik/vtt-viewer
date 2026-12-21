@@ -48,14 +48,14 @@ static class Table
         return root;
     }
 
-    public static Item Parse(XElement source) => Build(source, false);
+    public static Item Parse(XElement source, Library? library = null) => Build(source, false, library);
 
     public static bool IsCase(string tag) => tag is "tc" or "tttestcase" or "tttestcaselist"
         or "nettestcase" or "nettestcaselist" or "capltestcase";
 
     static bool IsSection(XElement e) => e.Name.Namespace == Ns && Sections.ContainsKey(e.Name.LocalName);
 
-    static Item Build(XElement e, bool inherited)
+    static Item Build(XElement e, bool inherited, Library? library)
     {
         var tag = e.Name.Namespace == Ns ? e.Name.LocalName : e.Name.ToString();
         if (e.Name.Namespace == XNamespace.None) tag = "{}" + tag;
@@ -73,7 +73,7 @@ static class Table
             // Recover structural nodes even under unfamiliar wrappers.
             bool entry = section && !(child.Name.Namespace == Ns && Metadata.Contains(child.Name.LocalName));
             if (entry || IsSection(child) || child.Descendants().Any(IsSection) || child.Descendants(Ns+"active").Any())
-                children.Add(Build(child, off));
+                children.Add(Build(child, off, library));
         }
 
         string Field(string name) => e.Element(Ns+name)?.Value.Trim() ?? "";
@@ -82,7 +82,7 @@ static class Table
         if (title.Length == 0) title = name;
         if (title.Length == 0 && tag is "tc" or "tc_definition") title = Field("tcid");
         bool unsupported = false;
-        var values = section ? null : Values.Describe(e, tag);
+        var values = section ? null : Values.Describe(e, tag, library);
         if (!section)
         {
             label = tag;

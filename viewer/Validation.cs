@@ -99,22 +99,19 @@ static class Validation
         if (expected.Count != 0) throw new InvalidDataException("Missing sections.");
     }
 
-    public static int Batch(string directory)
+    public static int Batch(string directory, Library? library = null)
     {
         int ok = 0, failed = 0, fixtures = 0, cases = 0, inactive = 0, inherited = 0;
         var unknown = new Dictionary<string,int>();
         int assignments = 0, incomplete = 0, declarations = 0, sourceAssignments = 0;
         int external = 0, incompleteExternal = 0;
         int references = 0, candidates = 0, externalCases = 0, incompleteCases = 0;
-        var options = new EnumerationOptions {
-            RecurseSubdirectories = true, IgnoreInaccessible = false,
-            AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive
-        };
-        foreach (var path in Directory.EnumerateFiles(directory, "*.vtt", options))
+        int functions = 0, localFunctions = 0, sharedFunctions = 0, sharedCases = 0;
+        foreach (var path in Library.Files(directory))
         {
             try {
                 var source = Table.Read(path);
-                var model = Table.Parse(source);
+                var model = Table.Parse(source, library);
                 Check(source, Report.Render(model));
                 sourceAssignments += source.Descendants(Table.Ns+"assignment").Count();
                 foreach (var item in model.Walk()) {
@@ -123,10 +120,17 @@ static class Validation
                     if (item.Status == Status.Inactive) inactive++;
                     if (item.Status == Status.Inherited) inherited++;
                     if (item.Unsupported) unknown[item.Tag] = unknown.GetValueOrDefault(item.Tag) + 1;
+                    if (item.Tag == "ttfunction")
+                    {
+                        functions++;
+                        if (item.Values?.Definition != null) localFunctions++;
+                        if (item.Values?.ExportFile != null) sharedFunctions++;
+                    }
                     if (item.Tag is "tttestcase" or "tttestcaselist")
                     {
                         references++;
                         if (item.Values?.Definition != null) candidates++;
+                        if (item.Values?.ExportFile != null) sharedCases++;
                     }
                     if (item.Values?.External == true && Table.IsCase(item.Tag))
                     {
@@ -156,7 +160,8 @@ static class Validation
         }
         Console.WriteLine($"Passed {ok}, failed {failed}. Fixtures {fixtures}, cases {cases}, inactive {inactive}, inherited {inherited}.");
         Console.WriteLine($"Assignment rows {assignments} / {sourceAssignments} source assignments, incomplete operands {incomplete}. Declarations {declarations}.");
-        Console.WriteLine($"Case references and lists {references}, local candidates {candidates}. External cases and lists {externalCases}, incomplete {incompleteCases}.");
+        Console.WriteLine($"Table functions {functions}, local candidates {localFunctions}, exported candidates {sharedFunctions}.");
+        Console.WriteLine($"Case references and lists {references}, local candidates {candidates}, exported candidates {sharedCases}. External cases and lists {externalCases}, incomplete {incompleteCases}.");
         Console.WriteLine($"External functions {external}, incomplete {incompleteExternal}. Targets unverified.");
         Console.WriteLine($"Incomplete or unsupported entries: {unknown.Values.Sum()}");
         foreach (var pair in unknown.OrderByDescending(p => p.Value)) Console.WriteLine($"{pair.Key} {pair.Value}");

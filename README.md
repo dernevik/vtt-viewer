@@ -35,6 +35,17 @@ Case references show the invocation ID and typed arguments. Expand a call to fol
 
 Diagnostic summaries distinguish request parameters, response checks, copy destinations and timing settings. They describe what the test specifies. Comments and inline CAPL appear as text. Reports show the original message and its ordered objects without substituting values.
 
+### Optional cross-file lookup
+
+By default the viewer searches only the input document. Append `--library DIR` to scan a local directory recursively for exported table functions and test cases. Use the smallest relevant directory. Each VTT in it must parse successfully. Relative library filenames may appear in reports. Keep reports local when using private files.
+
+```powershell
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/library/caller.vtt local-output/library.html --library tests/fixtures/library
+dotnet viewer/bin/Release/net9.0/Viewer.dll validate tests/fixtures/library --library tests/fixtures/library
+```
+
+Only a unique active export matching the name and ordered parameter types is shown as a candidate. A local name takes priority. The viewer never opens paths supplied by the XML. It does not infer a project dependency or execute linked code.
+
 ### Navigate or narrow a report
 
 Use the expandable index to jump to a fixture, case, sequence or definition. Each warning count links to the first occurrence of that element. **Show only warnings and their parents** hides unaffected entries until unchecked. Reports use local anchors and CSS, with no JavaScript.

@@ -17,14 +17,14 @@ record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = n
 }
 
 record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete, bool External = false,
-                    XElement? Definition = null);
+                    XElement? Definition = null, string? ExportFile = null);
 
 static partial class Values
 {
     static XElement? One(XElement? parent, string tag) =>
         parent?.Elements(Ns+tag).Take(2).ToArray() is [var child] ? child : null;
 
-    static string? Field(XElement? parent, string tag) =>
+    internal static string? Field(XElement? parent, string tag) =>
         One(parent, tag) is { HasElements: false } field && field.Value.Trim() is { Length: > 0 } text ? text : null;
 
     static bool Only(XElement e, params string[] tags) =>
@@ -111,7 +111,7 @@ static partial class Values
         return new(LineKind.Declaration, target, Read(One(d, "source")));
     }
 
-    public static ValueSummary? Describe(XElement e, string tag)
+    public static ValueSummary? Describe(XElement e, string tag, Library? library)
     {
         List<ValueLine> lines = [];
         bool partial;
@@ -178,7 +178,7 @@ static partial class Values
                 return State(e, tag);
             case "ttfunction" or "caplfunction" or "netfunction" or "tttestsequence"
                 or "tttestcase" or "tttestcaselist" or "nettestcase" or "nettestcaselist" or "capltestcase":
-                return Call(e, tag);
+                return Call(e, tag, library);
             case "parameters":
                 label = "Parameters";
                 partial = !Only(e, "parameter_definition");

@@ -3,16 +3,23 @@ using Viewer;
 
 try
 {
-    if (args is ["validate", var directory]) return Validation.Batch(directory);
+    string? libraryPath = null;
+    if (args is [.., "--library", var path] && args.Length >= 4)
+    {
+        libraryPath = path;
+        args = args[..^2];
+    }
+    if (args is ["validate", var directory])
+        return Validation.Batch(directory, libraryPath == null ? null : Library.Load(libraryPath));
     if (args is not ["render", var input, var output, ..] ||
         (args.Length != 3 && args is not [_, _, _, "--fixture" or "--case", _]) ||
         !Path.GetExtension(output).Equals(".html", StringComparison.OrdinalIgnoreCase))
     {
-        Console.Error.WriteLine("Usage: Viewer render INPUT.vtt OUTPUT.html [--fixture TITLE | --case TITLE] | Viewer validate DIRECTORY");
+        Console.Error.WriteLine("Usage: Viewer render INPUT.vtt OUTPUT.html [--fixture TITLE | --case TITLE] [--library DIR] | Viewer validate DIRECTORY [--library DIR]");
         return 2;
     }
     var source = Table.Read(input);
-    var model = Table.Parse(source);
+    var model = Table.Parse(source, libraryPath == null ? null : Library.Load(libraryPath));
     var selection = args.Length == 5 ? Selection.Create(model, args[3], args[4]) : null;
     var html = Report.Render(model, selection);
     Validation.Check(source, html, selection);

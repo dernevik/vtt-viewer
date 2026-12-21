@@ -1,0 +1,15 @@
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt/>
+  <ttlib>
+    <tc_definitions>
+      <tc_definition><name>SharedCase</name><tcid>definition-9</tcid><parameters/><export>true</export></tc_definition>
+    </tc_definitions>
+    <function_definitions>
+      <function_definition><name>Shared</name><parameters/><export>true</export></function_definition>
+      <function_definition><name>Duplicate</name><parameters/><export>true</export></function_definition>
+      <function_definition><name>Private</name><parameters/></function_definition>
+      <function_definition><name>Disabled</name><active>false</active><parameters/><export>true</export></function_definition>
+      <function_definition><name>Shadow</name><parameters/><export>true</export></function_definition>
+    </function_definitions>
+  </ttlib>
+</ttroot>

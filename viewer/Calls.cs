@@ -5,16 +5,17 @@ namespace Viewer;
 
 static partial class Values
 {
-    // Only the owning document's explicit library is eligible.
+    // Local names take precedence, even if they are ambiguous or inactive.
     // A name match is not proof that Vector would bind this call.
-    static string MatchDefinition(XElement call, string name, string kind, out XElement? match)
+    static string MatchDefinition(XElement call, string name, string kind, Library? shared,
+        out XElement? match, out string? exportFile)
     {
         match = null;
+        exportFile = null;
         if (call.Element(Ns+"externalref") != null) return "external reference · unresolved call";
         var root = call.Ancestors().Last();
-        var library = root.Elements(Ns+"ttlib").Elements(Ns+ (kind+"_definitions"))
-            .Elements(Ns+ (kind+"_definition"));
-        var candidates = library.Where(d => Field(d, "name") == name).Take(2).ToList();
+        var library = Library.Definitions(root, kind);
+        var candidates = library.Where(d => Field(d, "name") == name).ToList();
         // Call IDs can identify the invocation itself. Never bind on an ID alone.
         if (kind == "tc" && Field(call, "tcid") is string id)
         {
@@ -23,21 +24,20 @@ static partial class Values
                 return "conflicting case ID";
             if (byId.Count == 1) candidates = byId;
         }
-        if (candidates.Count == 0) return "unresolved call";
-        if (candidates.Count > 1) return "ambiguous local name";
-        var definition = candidates[0];
-        var parameters = One(definition, "parameters");
-        if (parameters == null || !Only(parameters, "parameter_definition")) return "unknown signature";
-        var types = parameters.Elements(Ns+"parameter_definition").Select(p => Field(p, "type")).ToArray();
-        if (types.Contains(null) || !types.SequenceEqual(call.Elements(Ns+"param").Select(p => Field(p, "type"))))
-            return "local signature mismatch";
-        if (definition.Elements(Ns+"active").Any(a => a.Value.Trim().ToLowerInvariant() is not ("1" or "true")))
-            return "local definition inactive or uncertain";
+        var types = call.Elements(Ns+"param").Select(p => Field(p, "type")).ToArray();
+        if (types.Contains(null)) return "unknown argument types";
+        if (candidates.Count == 0)
+            return shared?.Lookup(kind, name, types!, out exportFile) ?? "unresolved call";
+        var exact = candidates.Where(d => Library.Signature(d)?.SequenceEqual(types) == true).ToArray();
+        if (exact.Length > 1) return "ambiguous local name";
+        if (exact.Length == 0) return "local signature mismatch";
+        var definition = exact[0];
+        if (!Library.Active(definition)) return "local definition inactive or uncertain";
         match = definition;
         return "local name and parameter types match";
     }
 
-    static ValueSummary Call(XElement e, string tag)
+    static ValueSummary Call(XElement e, string tag, Library? shared)
     {
         var name = Field(e, "name");
         var family = tag switch {
@@ -64,11 +64,12 @@ static partial class Values
                 || e.Elements(Ns+"assembly").Any(a => a.HasElements);
         }
         XElement? definition = null;
+        string? exportFile = null;
         if (!external && name != null)
         {
             var kind = testCase ? "tc" : tag == "tttestsequence" ? "ts" : "function";
-            target += " · " + MatchDefinition(e, name, kind, out definition);
-            incomplete |= definition == null;
+            target += " · " + MatchDefinition(e, name, kind, shared, out definition, out exportFile);
+            incomplete |= definition == null && exportFile == null;
         }
         List<ValueLine> lines = [];
         incomplete |= e.Elements(Ns+"returnvalue").Skip(1).Any();
@@ -105,7 +106,7 @@ static partial class Values
             incomplete |= type == null || operand.Unknown || (!list && !Only(child, "type", "value"));
         }
         if (list) incomplete |= position == 0 || Field(e, "combinatorics") == null;
-        return new($"{family} {target}", lines, incomplete, external, definition);
+        return new($"{family} {target}", lines, incomplete, external, definition, exportFile);
     }
 
     static Operand ListOperand(XElement parameter)

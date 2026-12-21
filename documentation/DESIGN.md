@@ -21,11 +21,13 @@ Validation checks the number of rendered value rows for each recognized operatio
 
 ## Comparisons and calls
 
+`Library.cs` indexes names, types and relative locations of explicitly exported definitions only when a library directory is supplied. The index skips reparse points and refuses to use a partial scan after an error. It does not retain other files' XML. Local overloads are matched by parameter types first. A local mismatch, explicit external reference or ambiguity blocks fallback. Cross-file matches are candidates only, with no automatic path traversal, recursive expansion or project-level binding claim.
+
 Table cases, sequences and functions use separate definition containers. A case invocation ID may differ from the definition ID. An exact ID can disambiguate equal names, but an ID pointing to a different name prevents a match. Explicit external references remain unresolved. Candidate links use report-generated anchors and appear only when the matching definition is present. Lists show parameters and combination settings without expanding calls. Counts distinguish invocation elements, external cases, and inline cases.
 
 `States.cs` preserves state inputs, nested waits, expectations, reset timing and await options in document order. Comparisons support equality, inequality, the four relational operators, explicit bounds, base values with asymmetric tolerances, and lists of equality alternatives. Bounds retain their source order. No endpoint inclusivity or percentage conversion is inferred. Single-constant expressions are displayed as unevaluated text. Unsupported expression layouts, operands and operators retain warnings and XML.
 
-`Calls.cs` lists function arguments and return fields in source order. For table functions it considers only direct function definitions in the document library. A unique exact name, matching ordered parameter types and no explicit deactivation on the definition give a local match. This does not verify execution or follow references across files. The viewer never loads referenced assemblies or calls CAPL. External calls require a name, a class for .NET, and readable typed operands for any arguments or returns. Assembly information is optional. Batch output counts external calls separately and includes incomplete ones in the warning totals.
+`Calls.cs` lists function arguments and return fields in source order. A unique local definition with the same name and ordered parameter types must also pass the activation check. The viewer never loads referenced assemblies or calls CAPL. External calls require a name, a class for .NET, and readable typed operands for any arguments or returns. Assembly information is optional. Batch output counts external calls separately and includes incomplete ones in the warning totals.
 
 ## Diagnostics and text
 

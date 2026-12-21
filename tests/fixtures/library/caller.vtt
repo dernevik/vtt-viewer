@@ -1,0 +1,23 @@
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt>
+    <tc>
+      <title>Check function scope</title>
+      <ttfunction><name>Overload</name><param><type>int</type><value><const>5</const></value></param></ttfunction>
+      <ttfunction><name>Shared</name></ttfunction>
+      <ttfunction><name>Duplicate</name></ttfunction>
+      <ttfunction><name>Private</name></ttfunction>
+      <ttfunction><name>Disabled</name></ttfunction>
+      <ttfunction><name>Shared</name><param><type>float</type><value><const>1</const></value></param></ttfunction>
+      <ttfunction><name>Shared</name><externalref><reference>ignored.vtt</reference></externalref></ttfunction>
+      <ttfunction><name>Shadow</name></ttfunction>
+    </tc>
+    <tttestcase><name>SharedCase</name><tcid>call-9</tcid></tttestcase>
+  </tt>
+  <ttlib>
+    <function_definitions>
+      <function_definition><name>Overload</name><parameters><parameter_definition><name>rate</name><type>float</type></parameter_definition></parameters></function_definition>
+      <function_definition><name>Overload</name><parameters><parameter_definition><name>count</name><type>int</type></parameter_definition></parameters></function_definition>
+      <function_definition><name>Shadow</name><active>false</active><parameters/></function_definition>
+    </function_definitions>
+  </ttlib>
+</ttroot>

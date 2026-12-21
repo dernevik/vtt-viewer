@@ -68,6 +68,25 @@ try {
     Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
     Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
 
+    $library = Join-Path $PSScriptRoot 'fixtures\library'
+    $caller = Join-Path $library 'caller.vtt'
+    [xml]$alone = Read-Review $caller
+    Assert-Review ($alone.SelectNodes('//summary[contains(., "matching export")]').Count -eq 0) 'Unexpected directory lookup'
+    $overload = $alone.SelectSingleNode('//details[@data-tag="ttfunction"]/a')
+    Assert-Review ($overload.href.TrimStart('#') -ceq $alone.SelectNodes('//details[@data-tag="function_definition"]')[1].id) 'Wrong local overload'
+    dotnet $cli render $caller $out --case 'Check function scope' --library $library
+    Assert-Review ($LASTEXITCODE -eq 0) 'Library lookup failed'
+    [xml]$linked = [IO.File]::ReadAllText($out)
+    $resolution = $linked.SelectNodes('//details[@data-tag="ttfunction"]/summary').InnerText
+    Assert-Review ($resolution[1] -match 'matching export.*nested.*shared.vtt' -and !$resolution[1].Contains($library)) 'Missing relative export'
+    Assert-Review ($resolution[2].Contains('ambiguous exported signature')) 'Duplicate export'
+    Assert-Review ($resolution[3].Contains('unresolved call') -and $resolution[4].Contains('unresolved call')) 'Private or disabled export'
+    Assert-Review ($resolution[5].Contains('exported signature mismatch')) 'Mismatched export'
+    Assert-Review ($resolution[6].Contains('external reference') -and $resolution[7].Contains('inactive')) 'Unsafe fallback'
+    dotnet $cli render $caller $out --library $library
+    Assert-Review ($LASTEXITCODE -eq 0) 'Library report failed'
+    [xml]$linked = [IO.File]::ReadAllText($out)
+    Assert-Review ($linked.SelectSingleNode('//details[@data-tag="tttestcase"]/summary').InnerText.Contains('matching export')) 'Case export lookup'
     $callFile = Join-Path $PSScriptRoot 'fixtures\calls.vtt'
     [xml]$caseDoc = Read-Review $callFile
     $refs = $caseDoc.SelectNodes('//details[@data-tag="tttestcase"]')
