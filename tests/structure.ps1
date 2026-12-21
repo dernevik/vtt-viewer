@@ -68,6 +68,26 @@ try {
     Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
     Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
 
+    $callFile = Join-Path $PSScriptRoot 'fixtures\calls.vtt'
+    [xml]$caseDoc = Read-Review $callFile
+    $refs = $caseDoc.SelectNodes('//details[@data-tag="tttestcase"]')
+    Assert-Review ($refs[0].summary.InnerText.Contains('Case ID call-1')) 'Invocation ID'
+    Assert-Review ($refs[1].summary.InnerText.Contains('ambiguous local name')) 'Ambiguous case'
+    Assert-Review ($refs[3].summary.InnerText.Contains('conflicting case ID')) 'ID collision'
+    Assert-Review ($refs[4].summary.InnerText.Contains('external reference')) 'External reference'
+    Assert-Review ($caseDoc.SelectNodes('//details[@data-tag="tttestcase"]/a').Count -eq 2) 'False case link'
+    $destination = $refs[2].a.href.TrimStart('#')
+    Assert-Review ($caseDoc.SelectNodes('//details[@data-tag="tc_definition"]')[1].id -ceq $destination) 'Wrong definition for matching ID'
+    Assert-Review ($caseDoc.SelectNodes('//details[@data-tag="tttestsequence"]/a').Count -eq 1) 'Sequence link'
+    Assert-Review ($caseDoc.SelectSingleNode('//details[@data-tag="tttestcaselist"]/summary').InnerText.Contains('9 · 0')) 'List order'
+    $list = $caseDoc.SelectSingleNode('//details[@data-tag="nettestcaselist"]/summary').InnerText
+    Assert-Review ($list -match 'Offsets.*min -2 · max 6 · increment 2.*Offset \(list member\)') 'Range or list member'
+    Assert-Review ($caseDoc.SelectNodes('//summary[span[@class="external"] and not(span[@class="warn"])]').Count -eq 3) 'External case warnings'
+    dotnet $cli render $callFile $out --case 'First sample'
+    Assert-Review ($LASTEXITCODE -eq 0) 'Case reference filter failed'
+    [xml]$callOnly = [IO.File]::ReadAllText($out)
+    Assert-Review ($callOnly.SelectNodes('//details[@data-tag="tttestcase"]').Count -eq 1 -and $callOnly.SelectNodes('//details/a').Count -eq 0) 'Dangling definition link'
+
     [xml]$operations = Read-Review (Join-Path $PSScriptRoot 'fixtures\operations.vtt')
     $calls = $operations.SelectNodes('//details[@data-tag="ttfunction"]/summary')
     Assert-Review ($calls[0].InnerText.Contains('local name and parameter types match')) 'Local function lookup'

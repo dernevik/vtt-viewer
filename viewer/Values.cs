@@ -16,7 +16,8 @@ record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = n
     public bool Incomplete => Target?.Unknown == true || Value.Unknown;
 }
 
-record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete, bool External = false);
+record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete, bool External = false,
+                    XElement? Definition = null);
 
 static partial class Values
 {
@@ -48,6 +49,10 @@ static partial class Values
     static Operand PathLabel(string raw)
     {
         var parts = raw.TrimEnd('|').Split('|');
+        if (parts is ["ChParStList_BEGIN_OF_OBJECT", _, var list, "END_OF_OBJECT_ChParStList"] && list.Length > 0)
+            return new(list, "structured list");
+        if (parts is ["ChParList_BEGIN_OF_OBJECT", _, var memberName, "END_OF_OBJECT_ChParList"] && memberName.Length > 0)
+            return new(memberName, "list member");
         // Keep numeric path segments. Some identify indexed variables.
         if (parts is ["SysVar_BEGIN_OF_OBJECT", _, var group, var path, var member, _, "END_OF_OBJECT_SysVar"]
             && group.Length > 0 && member.Length > 0)
@@ -149,7 +154,8 @@ static partial class Values
                 break;
             case "statechange" or "statecheck" or "awaitvaluematch":
                 return State(e, tag);
-            case "ttfunction" or "caplfunction" or "netfunction":
+            case "ttfunction" or "caplfunction" or "netfunction" or "tttestsequence"
+                or "tttestcase" or "tttestcaselist" or "nettestcase" or "nettestcaselist" or "capltestcase":
                 return Call(e, tag);
             case "parameters":
                 label = "Parameters";

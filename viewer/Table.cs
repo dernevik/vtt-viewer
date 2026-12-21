@@ -50,6 +50,9 @@ static class Table
 
     public static Item Parse(XElement source) => Build(source, false);
 
+    public static bool IsCase(string tag) => tag is "tc" or "tttestcase" or "tttestcaselist"
+        or "nettestcase" or "nettestcaselist" or "capltestcase";
+
     static bool IsSection(XElement e) => e.Name.Namespace == Ns && Sections.ContainsKey(e.Name.LocalName);
 
     static Item Build(XElement e, bool inherited)
@@ -88,13 +91,6 @@ static class Table
                 label = values.Label;
                 unsupported = values.Incomplete;
                 if (tag is "ttfunction" or "netfunction" or "caplfunction" && title == name) title = "";
-            }
-            else if (tag is "tttestcase" or "tttestcaselist" or "tttestsequence"
-                     or "nettestcase" or "nettestcaselist" or "capltestcase")
-            {
-                label = tag + " · unresolved call";
-                if (name.Length > 0 && title != name) title += " · " + name;
-                unsupported = true;
             }
             else
             {

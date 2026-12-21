@@ -40,7 +40,11 @@ static class Validation
             int rows = tag switch {
                 "variables" => node.Elements(ns+"variable_definition").Count(),
                 "parameters" => node.Elements(ns+"parameter_definition").Count(),
-                "ttfunction" or "netfunction" or "caplfunction" =>
+                "tttestcase" or "tttestcaselist" or "nettestcase" or "nettestcaselist" or "capltestcase" =>
+                    node.Elements().Count(c => c.Name.Namespace == ns &&
+                        (c.Name.LocalName is "param" or "returnvalue" or "tcid" or "properties_fromdef" or "combinatorics"
+                        || c.Name.LocalName == "structlistparameter" && (c.HasElements || !string.IsNullOrWhiteSpace(c.Value)))),
+                "ttfunction" or "netfunction" or "caplfunction" or "tttestsequence" =>
                     node.Elements(ns+"param").Count() + node.Elements(ns+"returnvalue").Count(),
                 "assignment" or "wait" or "compare" => 1,
                 "set" => node.Elements(ns+"in").Elements(ns+"assignment").Count(),
@@ -96,6 +100,7 @@ static class Validation
         var unknown = new Dictionary<string,int>();
         int assignments = 0, incomplete = 0, declarations = 0, sourceAssignments = 0;
         int external = 0, incompleteExternal = 0;
+        int references = 0, candidates = 0, externalCases = 0, incompleteCases = 0;
         var options = new EnumerationOptions {
             RecurseSubdirectories = true, IgnoreInaccessible = false,
             AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive
@@ -113,7 +118,17 @@ static class Validation
                     if (item.Status == Status.Inactive) inactive++;
                     if (item.Status == Status.Inherited) inherited++;
                     if (item.Unsupported) unknown[item.Tag] = unknown.GetValueOrDefault(item.Tag) + 1;
-                    if (item.Values?.External == true)
+                    if (item.Tag is "tttestcase" or "tttestcaselist")
+                    {
+                        references++;
+                        if (item.Values?.Definition != null) candidates++;
+                    }
+                    if (item.Values?.External == true && Table.IsCase(item.Tag))
+                    {
+                        externalCases++;
+                        if (item.Unsupported) incompleteCases++;
+                    }
+                    else if (item.Values?.External == true)
                     {
                         external++;
                         if (item.Unsupported) incompleteExternal++;
@@ -136,7 +151,8 @@ static class Validation
         }
         Console.WriteLine($"Passed {ok}, failed {failed}. Fixtures {fixtures}, cases {cases}, inactive {inactive}, inherited {inherited}.");
         Console.WriteLine($"Assignment rows {assignments} / {sourceAssignments} source assignments, incomplete operands {incomplete}. Declarations {declarations}.");
-        Console.WriteLine($"External calls {external}, incomplete {incompleteExternal}. Targets unverified.");
+        Console.WriteLine($"Case references and lists {references}, local candidates {candidates}. External cases and lists {externalCases}, incomplete {incompleteCases}.");
+        Console.WriteLine($"External functions {external}, incomplete {incompleteExternal}. Targets unverified.");
         Console.WriteLine($"Incomplete or unsupported entries: {unknown.Values.Sum()}");
         foreach (var pair in unknown.OrderByDescending(p => p.Value)) Console.WriteLine($"{pair.Key} {pair.Value}");
         return failed > 0 || ok == 0 ? 1 : 0;

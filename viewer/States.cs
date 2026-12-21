@@ -57,17 +57,20 @@ static partial class Values
         return new(LineKind.Comparison, lhs, rhs, Operator: symbol);
     }
 
+    static Operand CombineOperands(IEnumerable<Operand> parts, string[]? labels)
+    {
+        var values = parts.ToList();
+        var text = string.Join(" · ", values.Select((v, i) =>
+            (labels == null ? "" : labels[i] + " ") + v.Text + (v.Note == null ? "" : $" ({v.Note})")));
+        return new(text, Unknown: values.Any(v => v.Unknown));
+    }
+
     static ValueLine CompoundComparison(Operand lhs, XElement op)
     {
         ValueLine Invalid() => new(LineKind.Comparison, lhs,
             Operand.Missing("Unsupported " + op.Name.LocalName + " layout"), Operator: "?");
         ValueLine Combine(string symbol, IEnumerable<Operand> parts, string[]? labels = null)
-        {
-            var values = parts.ToList();
-            var text = string.Join(" · ", values.Select((v, i) =>
-                (labels == null ? "" : labels[i] + " ") + v.Text + (v.Note == null ? "" : $" ({v.Note})")));
-            return new(LineKind.Comparison, lhs, new(text, Unknown: values.Any(v => v.Unknown)), Operator: symbol);
-        }
+            => new(LineKind.Comparison, lhs, CombineOperands(parts, labels), Operator: symbol);
 
         if (op.Name == Ns+"one_of")
         {

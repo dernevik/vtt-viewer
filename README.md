@@ -27,7 +27,10 @@ For examples of incomplete operands, variable scope and function lookup, render 
 ```powershell
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt local-output/values.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/calls.vtt local-output/calls.html
 ```
+
+Case references show the invocation ID and typed arguments. Expand a call to follow a matching definition in the report. Case lists retain the source value order, range settings and structured list references. No combinations are generated or executed. External cases have the same **External** badge as external functions.
 
 ### Navigate or narrow a report
 
@@ -40,7 +43,7 @@ dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automot
 dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/brakes.html --case "Brake lamps follow the pedal"
 ```
 
-Filters match the full displayed title ignoring case and surrounding whitespace. All matches appear once in source order. A miss returns an error and leaves existing output intact. Parent headings and activation status remain visible, but parent setup, cleanup and unrelated definitions may be omitted. Use the full report to review context. Filtering does not redact sensitive data.
+Filters match the full displayed title ignoring case and surrounding whitespace. The case filter includes inline cases, references and external cases or lists. All matches appear once in source order. A miss returns an error and leaves existing output intact. Parent headings and activation status remain visible, but parent setup, cleanup and definitions may be omitted. Use the full report to review context. Filtering does not redact sensitive data.
 
 ### Check a directory
 

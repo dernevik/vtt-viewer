@@ -61,7 +61,8 @@ static class Report
             """);
         if (selection != null)
             html.Append($"<p>{Escape(selection.Description)}. Counts cover matching subtrees and parent headings. Other steps, including parent setup, may be omitted.</p>");
-        html.Append($"<strong>{counts.GetValueOrDefault("tf")} fixtures · {counts.GetValueOrDefault("tc")} test cases · ");
+        html.Append($"<strong>{counts.GetValueOrDefault("tf")} fixtures · {counts.GetValueOrDefault("tc")} inline cases · ");
+        html.Append($"{items.Count(i => Table.IsCase(i.Tag) && i.Tag != "tc")} case calls or lists · ");
         html.Append($"{counts.GetValueOrDefault("tc_definition")} case definitions · {counts.GetValueOrDefault("function_definition")} function definitions</strong>");
         html.Append($"<p>{items.Count(i => i.Status == Status.Inactive)} explicitly inactive · {warnings.Count} entries with warnings</p>");
         var external = items.Count(i => i.Values?.External == true);
@@ -78,7 +79,7 @@ static class Report
                 html.Append($"<a href=\"#{ids[group.First().Source]}\">{Escape(group.Key)} ({group.Count()})</a>");
             html.Append("</p>");
         }
-        var index = items.Where(i => i.Tag is "tf" or "tc" or "ts" or "tc_definition" or "function_definition" or "ts_definition").ToList();
+        var index = items.Where(i => Table.IsCase(i.Tag) || i.Tag is "tf" or "ts" or "tc_definition" or "function_definition" or "ts_definition").ToList();
         if (index.Count > 0)
         {
             html.Append($"<input type=\"checkbox\" id=\"index\"/> <label for=\"index\">Browse fixtures, cases, sequences and definitions ({index.Count})</label><ol>");
@@ -86,7 +87,8 @@ static class Report
             {
                 var depth = i.Source.Ancestors(Table.Ns+"tf").Count();
                 var context = warningPath.Contains(i.Source) ? "warning-path" : "";
-                html.Append($"<li class=\"{context}\" style=\"padding-left:{depth}rem\"><a href=\"#{ids[i.Source]}\">{i.Label} · {Escape(i.Title)}</a></li>");
+                var heading = Table.IsCase(i.Tag) && i.Tag != "tc" ? "Case call" : i.Label;
+                html.Append($"<li class=\"{context}\" style=\"padding-left:{depth}rem\"><a href=\"#{ids[i.Source]}\">{Escape(heading)} · {Escape(i.Title)}</a></li>");
             }
             html.Append("</ol>");
         }
@@ -113,7 +115,9 @@ static class Report
         if (item.Values?.External == true) html.Append("<span class=\"external\">External</span>");
         if (item.Unsupported) html.Append(item.Values == null ? "<span class=\"warn\">Unsupported</span>" :
             "<span class=\"warn\">Incomplete</span>");
-        html.Append($"<b>{Escape(item.Label)}</b> {Escape(item.Title)}");
+        var repeatName = (Table.IsCase(item.Tag) && item.Tag != "tc" || item.Tag == "tttestsequence")
+            && item.Title == item.Source.Element(Table.Ns+"name")?.Value.Trim();
+        html.Append($"<b>{Escape(item.Label)}</b> {Escape(repeatName ? "" : item.Title)}");
         if (item.Values != null)
             foreach (var line in item.Values.Lines)
             {
@@ -128,6 +132,8 @@ static class Report
                 html.Append("</span>");
             }
         html.Append("</summary>");
+        if (item.Values?.Definition is XElement candidate && ids.TryGetValue(candidate, out var destination))
+            html.Append($"<a href=\"#{destination}\">View matching local definition</a>");
         if (!section)
             html.Append("<pre>").Append(Escape(item.Source.ToString())).Append("</pre>");
         else if (item.Children.Count == 0)

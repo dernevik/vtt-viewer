@@ -11,7 +11,7 @@ record Selection(string Description, HashSet<XElement> Included)
         if (title.Length == 0) throw new ArgumentException("Supply a non-empty title.");
         var tag = option == "--fixture" ? "tf" : "tc";
         var kind = Table.Sections[tag];
-        var matches = root.Walk().Where(item => item.Tag == tag &&
+        var matches = root.Walk().Where(item => (tag == "tc" ? Table.IsCase(item.Tag) : item.Tag == tag) &&
             string.Equals(item.Title, title, StringComparison.OrdinalIgnoreCase)).ToList();
         if (matches.Count == 0)
             throw new InvalidDataException($"No {kind.ToLowerInvariant()} titled '{title}'. Render without a filter to see the index.");

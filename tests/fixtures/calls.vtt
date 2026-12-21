@@ -1,0 +1,45 @@
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt>
+    <tf>
+      <title>Calibration</title>
+      <tttestcase>
+        <title>First sample</title><name>Measure</name>
+        <param><type>int</type><value><const>4</const></value></param>
+        <properties_fromdef><bool>true</bool></properties_fromdef><tcid>call-1</tcid>
+      </tttestcase>
+      <tttestcase><name>Twice</name><tcid>unrelated</tcid></tttestcase>
+      <tttestcase><name>Twice</name><tcid>def-b</tcid></tttestcase>
+      <tttestcase><name>Measure</name><tcid>def-b</tcid></tttestcase>
+      <tttestcase><name>Measure</name><externalref/><tcid>call-3</tcid></tttestcase>
+      <tttestcaselist>
+        <title>Many samples</title><name>Measure</name>
+        <combinatorics>Series</combinatorics><structlistparameter/>
+        <param><type>int</type><valuelist><value><const>9</const></value><value><const>0</const></value></valuelist></param>
+        <tcid>call-4</tcid>
+      </tttestcaselist>
+      <nettestcase>
+        <title>External &amp; optional</title><active>false</active>
+        <name>Check</name><class>Caliper</class><assembly/>
+        <param><type>string</type><value><const>&lt;sample&gt;</const></value></param><tcid>call-5</tcid>
+      </nettestcase>
+      <nettestcaselist>
+        <name>Sweep</name><class>Gauge</class><combinatorics>Series</combinatorics>
+        <structlistparameter><dbobject>ChParStList_BEGIN_OF_OBJECT|5|Offsets|END_OF_OBJECT_ChParStList|</dbobject></structlistparameter>
+        <param><type>int</type><range><min><const>-2</const></min><max><const>6</const></max><inc><const>2</const></inc></range></param>
+        <param><type>int</type><structlistmember_parameter><dbobject>ChParList_BEGIN_OF_OBJECT|7|Offset|END_OF_OBJECT_ChParList|</dbobject></structlistmember_parameter></param>
+        <tcid>call-6</tcid>
+      </nettestcaselist>
+      <capltestcase><name>ZeroDial</name><tcid>call-7</tcid></capltestcase>
+      <nettestcase><name>MissingClass</name><tcid>call-8</tcid></nettestcase>
+      <tttestsequence><name>Inspect</name></tttestsequence>
+    </tf>
+  </tt>
+  <ttlib>
+    <tc_definitions>
+      <tc_definition><name>Measure</name><tcid>def-a</tcid><parameters><parameter_definition><name>offset</name><type>int</type></parameter_definition></parameters></tc_definition>
+      <tc_definition><name>Twice</name><tcid>def-b</tcid><parameters/></tc_definition>
+      <tc_definition><name>Twice</name><tcid>def-c</tcid><parameters/></tc_definition>
+    </tc_definitions>
+    <ts_definitions><ts_definition><name>Inspect</name><parameters/></ts_definition></ts_definitions>
+  </ttlib>
+</ttroot>
