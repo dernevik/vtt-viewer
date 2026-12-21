@@ -31,13 +31,26 @@ static partial class Values
     {
         var name = Field(e, "name");
         var family = tag switch { "netfunction" => ".NET", "caplfunction" => "CAPL", _ => "Table function" };
-        var qualifier = tag == "netfunction" ? Field(e, "class") : null;
-        var target = (qualifier == null ? "" : qualifier+".") + (name ?? "(missing name)");
-        var matched = false;
-        var status = tag == "ttfunction" && name != null ? MatchFunction(e, name, out matched) :
-            "unresolved call";
+        bool external = tag != "ttfunction";
+        string target = name ?? "(missing name)";
+        bool incomplete = name == null;
+        if (tag == "netfunction")
+        {
+            var qualifier = Field(e, "class");
+            var assembly = Field(e, "assembly");
+            target = (qualifier ?? "(missing class)") + "." + target;
+            if (assembly != null) target += " · " + assembly;
+            // External assemblies are optional display metadata. Never load them.
+            incomplete |= qualifier == null || e.Elements(Ns+"assembly").Skip(1).Any()
+                || e.Elements(Ns+"assembly").Any(a => a.HasElements);
+        }
+        if (!external && name != null)
+        {
+            target += " · " + MatchFunction(e, name, out var matched);
+            incomplete |= !matched;
+        }
         List<ValueLine> lines = [];
-        bool incomplete = !matched;
+        incomplete |= e.Elements(Ns+"returnvalue").Skip(1).Any();
         int position = 0;
         foreach (var child in e.Elements())
         {
@@ -54,6 +67,6 @@ static partial class Values
                 Caption: $"{caption} ({type ?? "unknown type"})"));
             incomplete |= type == null || operand.Unknown || !Only(child, "type", "value");
         }
-        return new($"{family} {target} · {status}", lines, incomplete);
+        return new($"{family} {target}", lines, incomplete, external);
     }
 }

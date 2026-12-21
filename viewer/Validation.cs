@@ -94,6 +94,7 @@ static class Validation
         int ok = 0, failed = 0, fixtures = 0, cases = 0, inactive = 0, inherited = 0;
         var unknown = new Dictionary<string,int>();
         int assignments = 0, incomplete = 0, declarations = 0, sourceAssignments = 0;
+        int external = 0, incompleteExternal = 0;
         var options = new EnumerationOptions {
             RecurseSubdirectories = true, IgnoreInaccessible = false,
             AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive
@@ -111,6 +112,11 @@ static class Validation
                     if (item.Status == Status.Inactive) inactive++;
                     if (item.Status == Status.Inherited) inherited++;
                     if (item.Unsupported) unknown[item.Tag] = unknown.GetValueOrDefault(item.Tag) + 1;
+                    if (item.Values?.External == true)
+                    {
+                        external++;
+                        if (item.Unsupported) incompleteExternal++;
+                    }
                     if (item.Values != null)
                         foreach (var line in item.Values.Lines)
                         {
@@ -129,7 +135,8 @@ static class Validation
         }
         Console.WriteLine($"Passed {ok}, failed {failed}. Fixtures {fixtures}, cases {cases}, inactive {inactive}, inherited {inherited}.");
         Console.WriteLine($"Assignment rows {assignments} / {sourceAssignments} source assignments, incomplete operands {incomplete}. Declarations {declarations}.");
-        Console.WriteLine($"Incomplete or unsupported entries (including unresolved calls): {unknown.Values.Sum()}");
+        Console.WriteLine($"External calls {external}, incomplete {incompleteExternal}. Targets unverified.");
+        Console.WriteLine($"Incomplete or unsupported entries: {unknown.Values.Sum()}");
         foreach (var pair in unknown.OrderByDescending(p => p.Value)) Console.WriteLine($"{pair.Key} {pair.Value}");
         return failed > 0 || ok == 0 ? 1 : 0;
     }

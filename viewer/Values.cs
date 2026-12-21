@@ -16,7 +16,7 @@ record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = n
     public bool Incomplete => Target?.Unknown == true || Value.Unknown;
 }
 
-record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete);
+record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete, bool External = false);
 
 static partial class Values
 {
@@ -79,6 +79,9 @@ static partial class Values
     {
         if (node.Name.Namespace != Ns)
             return Operand.Missing("Unsupported " + node.Name);
+        if (!sink && node.Name == Ns+"expression" && Only(node, "const") &&
+            One(node, "const") is { HasElements: false } expression && !string.IsNullOrWhiteSpace(expression.Value))
+            return new(expression.Value, "expression · not evaluated");
         if (node.HasElements) return Operand.Missing("Unsupported " + node.Name.LocalName);
         var text = node.Value.Trim();
         if (text.Length == 0) return Operand.Missing("Empty " + node.Name.LocalName);

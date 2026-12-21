@@ -44,7 +44,7 @@ try {
         'Signal Lab::Meter ← Low & slow (value table)',
         '$copy (declared in Test case) ← Signal Gauge.Needle (short path)',
         '$absent (unresolved variable) ← <script>&',
-        'Unknown|path (unrecognized object path) ← Unsupported expression',
+        'Unknown|path (unrecognized object path) ← 45 (expression · not evaluated)',
         '$copy (declared in Test case) ← Missing or multiple operands'
     )
     for ($i = 0; $i -lt $checks.Count; $i++) {
@@ -65,11 +65,30 @@ try {
     Assert-Review ($calls[1].InnerText.Contains('ambiguous local name')) 'Duplicate definition'
     Assert-Review ($calls[2].InnerText.Contains('local signature mismatch')) 'Mismatched parameters'
     Assert-Review ($calls[3].InnerText.Contains('unresolved call')) 'Missing definition'
+    $external = $operations.SelectNodes('//summary[span[@class="external"]]')
+    Assert-Review ($external.Count -eq 6) 'External classification'
+    Assert-Review ($external[0].InnerText.Contains('Notebook.Record · Example')) 'Class and assembly'
+    foreach ($index in 0,2,3) {
+        Assert-Review ($null -eq $external[$index].SelectSingleNode('span[@class="warn"]')) 'False external warning'
+    }
+    foreach ($index in 1,4,5) {
+        Assert-Review ($null -ne $external[$index].SelectSingleNode('span[@class="warn"]')) 'Missing external warning'
+    }
     $argsText = $operations.SelectNodes('//details[@data-tag="netfunction"]//span[@data-kind="Argument"]').InnerText
     Assert-Review (($argsText -join '|') -ceq 'Arg 1 (string) <label>|Arg 2 (int) 0') 'Typed call arguments'
     Assert-Review ($operations.SelectSingleNode('//span[@data-kind="Return"]').InnerText.Contains('$unknownReading (unresolved variable)')) 'CAPL return'
     $comparisons = $operations.SelectNodes('//span[@data-kind="Comparison"]').InnerText
-    Assert-Review (($comparisons -join '|') -ceq 'Expect Signal Lab::Dial >= -2.50|Expect Signal Lab::Dial < 0|Expect 2 ? Unsupported future_operator|Match Signal Lab::Dial != 4') 'Comparison order or operator'
+    Assert-Review (($comparisons[0..3] -join '|') -ceq 'Expect Signal Lab::Dial >= -2.50|Expect Signal Lab::Dial < 0|Expect 2 ? Unsupported future_operator|Match Signal Lab::Dial != 4') 'Comparison order or operator'
+    $compound = @(
+        'Expect 4 in range from limit < 3 ? 0 : 1 (expression · not evaluated) · to 7.50',
+        'Expect 12 absolute tolerance base 10 · down 0 · up 2',
+        'Expect 15 relative tolerance base 16 · down 0.10 · up 0.25',
+        'Expect 0 one of 0 · Idle & ready (value table)',
+        'Expect 2 ? Unsupported range layout',
+        'Expect 2 one of $missing (unresolved variable)'
+    )
+    Assert-Review (($comparisons[4..9] -join '|') -ceq ($compound -join '|')) 'Compound comparison fallback or precision'
+    Assert-Review ($operations.SelectNodes('//span[@data-kind="Comparison"]/span[@class="issue"]').Count -eq 3) 'Lost comparison warnings'
     $options = $operations.SelectNodes('//span[@data-kind="Option"]').InnerText
     Assert-Review (($options -join '|') -ceq 'Join AND|Await next update true') 'Await options'
     [xml]$demo = Read-Review (Join-Path $PSScriptRoot '..\examples\demo_generic_automotive.vtt')

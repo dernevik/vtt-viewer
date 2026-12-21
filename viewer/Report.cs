@@ -24,7 +24,8 @@ static class Report
             summary::marker{color:#607b94}b{color:#126566;font-size:.88rem;margin-right:.65rem}
             [data-tag="tf"],[data-tag="tc"]{border-left:3px solid #188280;margin:.65rem 0}
             [data-tag="tf"]>summary,[data-tag="tc"]>summary{font-weight:650;background:#e6f3f2}
-            .flag,.warn{font-size:.8rem;font-weight:650;padding:.15rem .45rem;border-radius:4px;margin-right:.6rem}
+            .flag,.warn,.external{font-size:.8rem;font-weight:650;padding:.15rem .45rem;border-radius:4px;margin-right:.6rem}
+            .external{background:#e5effc;color:#224e84}
             .flag{background:#fbe2e2;color:#8f2334}.warn{background:#fff1d2;color:#81510c}
             pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;padding:1rem;background:#eff3f7}
             .empty{color:#52657a;padding:.4rem}
@@ -40,6 +41,8 @@ static class Report
         html.Append($"<strong>{counts.GetValueOrDefault("tf")} fixtures · {counts.GetValueOrDefault("tc")} test cases · ");
         html.Append($"{counts.GetValueOrDefault("tc_definition")} case definitions · {counts.GetValueOrDefault("function_definition")} function definitions</strong>");
         html.Append($"<p>{root.Walk().Count(i => i.Status == Status.Inactive)} explicitly inactive · {root.Walk().Count(i => i.Unsupported)} incomplete or unsupported entries</p>");
+        var external = root.Walk().Count(i => i.Values?.External == true);
+        if (external > 0) html.Append($"<p>{external} external calls · CAPL and .NET targets are unverified. No external code is loaded.</p>");
         html.Append("<p>Source order only. Declarations show initial values. Calls and conditions are not evaluated. Expand an operation to inspect its XML.</p>");
         html.Append("<p>Titles and names label sections. Other metadata such as IDs, attributes, trace links and failure settings is omitted.</p></header>");
         Write(root, html);
@@ -59,6 +62,7 @@ static class Report
             _ => ""
         };
         if (flag.Length > 0) html.Append($"<span class=\"flag\">{flag}</span>");
+        if (item.Values?.External == true) html.Append("<span class=\"external\">External</span>");
         if (item.Unsupported) html.Append(item.Values == null ? "<span class=\"warn\">Unsupported</span>" :
             "<span class=\"warn\">Incomplete</span>");
         html.Append($"<b>{Escape(item.Label)}</b> {Escape(item.Title)}");

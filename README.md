@@ -20,7 +20,7 @@ The viewer preserves source order. It treats an explicit false or zero activatio
 
 SET operations and state change inputs list assignments in order. The arrow points to the destination. Variable declarations show initial values. A reference such as `$delay` identifies the nearest matching declaration without substituting a runtime value. Waits retain the original value and unit. Expand an operation to check its source XML, including the full object path.
 
-State changes show inputs, delays and expected comparisons in source order. State checks and value matches show the operator, operands and any supported timing options. Function calls list typed arguments. Table functions can match a definition in the same file. External CAPL and .NET targets remain unresolved. See [design and limits](documentation/DESIGN.md).
+State changes show inputs, delays and expected comparisons in source order. State checks and value matches include ranges, tolerances and alternative values. Expressions appear as unevaluated text. Function calls list typed arguments. Table functions can match a definition in the same file. The **External** badge identifies unverified CAPL and .NET calls. A separate **Incomplete** warning indicates missing or unsupported information. See [design and limits](documentation/DESIGN.md).
 
 For examples of incomplete operands, variable scope and function lookup, render the synthetic cases with the same build.
 

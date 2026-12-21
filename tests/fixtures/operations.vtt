@@ -15,6 +15,10 @@
         <name>ReadDial</name>
         <returnvalue><type>int</type><value><variable>unknownReading</variable></value></returnvalue>
       </caplfunction>
+      <caplfunction><name>ClearDial</name></caplfunction>
+      <netfunction><name>Reset</name><class>Rig</class><assembly/></netfunction>
+      <netfunction><name>LostClass</name></netfunction>
+      <caplfunction><name>Incomplete</name><param><type>float</type></param></caplfunction>
       <statecheck>
         <title>Two thresholds</title>
         <expected>
@@ -34,6 +38,26 @@
       <ttfunction><name>Ambiguous</name></ttfunction>
       <ttfunction><name>Prepare</name></ttfunction>
       <ttfunction><name>Elsewhere</name></ttfunction>
+      <statecheck>
+        <title>Bounds and alternatives</title>
+        <expected>
+          <compare><value><const>4</const></value><range><fromto>
+            <from><expression><const>limit &lt; 3 ? 0 : 1</const></expression></from>
+            <to><const>7.50</const></to>
+          </fromto></range></compare>
+          <compare><value><const>12</const></value><range><based>
+            <base><const>10</const></base><down_tolerance><const>0</const></down_tolerance><up_tolerance><const>2</const></up_tolerance>
+          </based></range></compare>
+          <compare><value><const>15</const></value><range><based>
+            <base><const>16</const></base><down_tolerance_rel><const>0.10</const></down_tolerance_rel><up_tolerance_rel><const>0.25</const></up_tolerance_rel>
+          </based></range></compare>
+          <compare><value><const>0</const></value><one_of>
+            <eq><const>0</const></eq><eq><valuetable_entry>Idle &amp; ready</valuetable_entry></eq>
+          </one_of></compare>
+          <compare><value><const>2</const></value><range><fromto><from><const>1</const></from></fromto></range></compare>
+          <compare><value><const>2</const></value><one_of><eq><variable>missing</variable></eq></one_of></compare>
+        </expected>
+      </statecheck>
     </tc>
   </tt>
   <ttlib>

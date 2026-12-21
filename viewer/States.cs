@@ -46,6 +46,8 @@ static partial class Values
         else return Unknown("Unsupported comparison layout");
         if (op.Name.Namespace != Ns) return Unknown("Unsupported comparison namespace");
         var lhs = left.Name == Ns+"value" ? Read(left) : Leaf(left);
+        if (op.Name == Ns+"range" || op.Name == Ns+"one_of")
+            return CompoundComparison(lhs, op);
         var symbol = op.Name.LocalName switch {
             "eq" => "==", "ne" => "!=", "lt" => "<", "le" => "<=",
             "gt" => ">", "ge" => ">=", _ => null
@@ -53,6 +55,35 @@ static partial class Values
         if (symbol == null)
             return new(LineKind.Comparison, lhs, Operand.Missing("Unsupported " + op.Name.LocalName), Operator: "?");
         return new(LineKind.Comparison, lhs, rhs, Operator: symbol);
+    }
+
+    static ValueLine CompoundComparison(Operand lhs, XElement op)
+    {
+        ValueLine Invalid() => new(LineKind.Comparison, lhs,
+            Operand.Missing("Unsupported " + op.Name.LocalName + " layout"), Operator: "?");
+        ValueLine Combine(string symbol, IEnumerable<Operand> parts, string[]? labels = null)
+        {
+            var values = parts.ToList();
+            var text = string.Join(" · ", values.Select((v, i) =>
+                (labels == null ? "" : labels[i] + " ") + v.Text + (v.Note == null ? "" : $" ({v.Note})")));
+            return new(LineKind.Comparison, lhs, new(text, Unknown: values.Any(v => v.Unknown)), Operator: symbol);
+        }
+
+        if (op.Name == Ns+"one_of")
+        {
+            if (!op.HasElements || !Only(op, "eq")) return Invalid();
+            return Combine("one of", op.Elements().Select(eq => Read(eq)));
+        }
+        if (op.Elements().ToArray() is not [var range]) return Invalid();
+        var fields = range.Elements().Select(e => e.Name).ToArray();
+        if (range.Name == Ns+"fromto" && fields.SequenceEqual([Ns+"from", Ns+"to"]))
+            return Combine("in range", range.Elements().Select(e => Read(e)), ["from", "to"]);
+        if (range.Name != Ns+"based") return Invalid();
+        bool relative = fields.SequenceEqual([Ns+"base", Ns+"down_tolerance_rel", Ns+"up_tolerance_rel"]);
+        if (!relative && !fields.SequenceEqual([Ns+"base", Ns+"down_tolerance", Ns+"up_tolerance"]))
+            return Invalid();
+        return Combine(relative ? "relative tolerance" : "absolute tolerance",
+            range.Elements().Select(e => Read(e)), ["base", "down", "up"]);
     }
 
     static ValueSummary State(XElement e, string tag)
