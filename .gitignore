@@ -1,2 +1,8 @@
 examples/*.html
 examples/*.md
+
+# Real local VTT input: NEVER commit or publish
+/local-samples/
+
+# Rendered output from local real-world samples
+/local-output/
