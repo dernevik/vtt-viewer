@@ -23,6 +23,15 @@ try {
     $cases = $doc.SelectNodes('//details[@data-tag="tc"]/summary')
     Assert-Review (($cases.InnerText -join '|') -match 'Standalone.*Before.*Child.*After') 'Case order'
     Assert-Review ($doc.SelectNodes('//script').Count -eq 0) 'Executable markup'
+    $links = $doc.SelectNodes('//nav//a')
+    Assert-Review ($links.Count -gt 0) 'Missing index'
+    foreach ($link in $links) {
+        $id = $link.GetAttribute('href').TrimStart('#')
+        Assert-Review ($doc.SelectNodes("//details[@id='$id']").Count -eq 1) 'Missing or duplicate navigation target'
+    }
+    Assert-Review ($doc.SelectNodes('//nav/p/a[text()="future_step (1)"]').Count -eq 1) 'Warning breakdown'
+    Assert-Review ($doc.SelectNodes('//details[@data-tag="future_step"]/ancestor-or-self::details[not(@class="warning-path")]').Count -eq 0) 'Warning context hidden'
+    Assert-Review ($doc.SelectNodes('//details[@data-tag="tc" and @class="warning-path"]/summary[contains(., "After")]').Count -eq 0) 'Clean case included in warnings'
     Assert-Review ($doc.SelectSingleNode('//details[@data-tag="future_step"]/pre').InnerText.Contains('&lt;script&gt;')) 'Missing source'
     foreach ($pattern in @(
         '//details[@data-tag="tf" and @data-status="Inactive"]/summary/span[text()="Inactive"]',
@@ -97,6 +106,21 @@ try {
     Assert-Review ($demo.SelectNodes('//summary/span[@class="warn"]').Count -eq 0) 'Uninterpreted demo step'
 
     $ns = 'http://www.vector-informatik.de/ITE/TestTable/1.0'
+    dotnet $cli render $fixture $out --case ' child '
+    Assert-Review ($LASTEXITCODE -eq 0) 'Case filter failed'
+    [xml]$focused = [IO.File]::ReadAllText($out)
+    Assert-Review ($focused.SelectNodes('//details[@data-tag="tc"]').Count -eq 1) 'Unrelated case in filter'
+    Assert-Review ($focused.SelectNodes('//details[@data-tag="tf" and @data-status="Inactive"]//details[@data-tag="tc" and @data-status="Inherited"]').Count -eq 1) 'Filtered ancestry'
+    $duplicate = "<tt xmlns='$ns'><tf><title>A</title><tf><title>A</title><tc><title>One</title></tc></tf></tf><tf><title>a</title><tc><title>Two</title></tc></tf><tf><title>AA</title></tf></tt>"
+    [IO.File]::WriteAllText($inputFile, $duplicate)
+    dotnet $cli render $inputFile $out --fixture A
+    Assert-Review ($LASTEXITCODE -eq 0) 'Fixture filter failed'
+    $prior = [IO.File]::ReadAllText($out)
+    [xml]$focused = $prior
+    Assert-Review ($focused.SelectNodes('//details[@data-tag="tf"]').Count -eq 3) 'Overlapping fixture filters'
+    Assert-Review (($focused.SelectNodes('//details[@data-tag="tc"]/summary').InnerText -join '|') -ceq 'Test case One|Test case Two') 'Duplicate match order'
+    dotnet $cli render $inputFile $out --fixture Absent 2>$null
+    Assert-Review ($LASTEXITCODE -eq 1 -and [IO.File]::ReadAllText($out) -ceq $prior) 'Missing match replaced report'
     [IO.File]::WriteAllText($inputFile, "<tt xmlns='$ns'/>")
     $empty = Read-Review $inputFile
     Assert-Review ($empty.Contains('No reviewable entries')) 'Unexplained empty report'

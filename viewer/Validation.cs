@@ -7,7 +7,7 @@ static class Validation
 {
     // Independent source walk. Compare boundaries as well as counts so that moving
     // a case outside its parent or swapping unlike siblings fails validation.
-    public static void Check(XElement source, string html)
+    public static void Check(XElement source, string html, Selection? selection = null)
     {
         var expected = new Queue<(string Tag, bool End, string Title, string Status, int Rows)>();
         // Include direct operations, plus paths to flags or sections embedded
@@ -53,7 +53,8 @@ static class Validation
                 _ => 0
             };
             expected.Enqueue((tag, false, section ? title ?? "" : "", status, rows));
-            foreach (var child in node.Elements().Where(visible.Contains)) Visit(child, disabled || inactive);
+            foreach (var child in node.Elements().Where(visible.Contains))
+                if (selection == null || selection.Included.Contains(child)) Visit(child, disabled || inactive);
             expected.Enqueue((tag, true, "", "", 0));
         }
         Visit(source, false);

@@ -9,9 +9,13 @@ The .NET console project in `viewer/` runs independently of the older PowerShell
 
 Keep the direct transforms available for operation-level comparisons. Extend the item model and synthetic tests as individual operations become interpretable. Keep unresolved operands visible and preserve their source when adding summaries.
 
+## Navigation and selection
+
+The report assigns numeric anchors in traversal order. Warning links group incomplete entries, unsupported elements and unknown activation flags by element name. The CSS warning filter retains their ancestor paths. The CLI applies title selection after parsing, so inherited status and declaration lookup use the entire input. The output includes selected subtrees and their ancestors. Validation checks the same selection against source order. The batch command always checks full documents.
+
 ## Values and assignments
 
-`Values.cs` constructs ordered value rows for the report. Constants keep their literal spelling. Variable references use exact names in the nearest enclosing container with matching variable or parameter declarations. Duplicate names at that level are ambiguous. This is a lexical lookup and does not simulate assignments, control flow, activation or external data. Known system variable and database signal token layouts receive compact labels. These labels are for display only and may omit qualifiers. Unrecognized paths remain visible. Missing operands, expressions and unspecified wait units keep the operation marked incomplete.
+`Values.cs` constructs ordered value rows for the report. Constants keep their literal spelling. Variable references use exact names in the nearest enclosing container with matching variable or parameter declarations. Duplicate names at that level are ambiguous. This is a lexical lookup and does not simulate assignments, control flow, activation or external data. Known system variable and database signal token layouts receive compact labels. These labels are for display only and may omit qualifiers. Unrecognized paths remain visible. Missing operands, unsupported expressions and unspecified wait units keep the operation marked incomplete.
 
 Validation checks the number of rendered value rows for each recognized operation. The batch summary also compares assignments displayed with all assignment elements in successful source files. A row can contain a warning. A full count alone cannot establish operand correctness.
 

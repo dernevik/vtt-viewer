@@ -8,9 +8,16 @@ static class Report
 {
     static string Escape(string value) => WebUtility.HtmlEncode(value);
 
-    public static string Render(Item root)
+    static bool HasWarning(Item item) => item.Unsupported || item.Status == Status.Unknown;
+
+    public static string Render(Item root, Selection? selection = null)
     {
-        var counts = root.Walk().CountBy(i => i.Tag).ToDictionary();
+        var items = root.Walk().Where(i => selection == null || selection.Included.Contains(i.Source)).ToList();
+        var counts = items.CountBy(i => i.Tag).ToDictionary();
+        var ids = items.Select((item, index) => (item.Source, Id: $"entry-{index+1}"))
+            .ToDictionary(pair => pair.Source, pair => pair.Id);
+        var warnings = items.Where(HasWarning).ToList();
+        var warningPath = warnings.SelectMany(i => i.Source.AncestorsAndSelf()).ToHashSet();
         var html = new StringBuilder("""
             <html lang="en"><head><meta charset="utf-8"/>
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"/>
@@ -36,23 +43,64 @@ static class Report
             [data-status="Inherited"]>summary{color:#586674}
             [data-tag="if"],[data-tag="else"],[data-tag="elseif"],[data-tag="for"],[data-tag="foreach"],[data-tag="while"]{border-left-color:#775797}
             @media(max-width:700px){body{padding:1rem}details{padding-left:.4rem}}
-            </style></head><body><header><h1>VTT structural review</h1>
+            nav{background:white;border:1px solid #d5dee9;border-radius:10px;padding:.9rem 1rem;margin-bottom:1rem}
+            a{color:#145987;text-underline-offset:.2em;overflow-wrap:anywhere}
+            nav label,label[for="warnings"]{cursor:pointer;font-weight:650}
+            nav ol{max-height:35vh;overflow:auto;margin:.75rem 0 0;padding-left:2.4rem}
+            nav li{padding:.2rem .4rem}nav li:nth-child(odd){background:#f4f6fa}
+            nav p{display:flex;flex-wrap:wrap;gap:.45rem;margin:0 0 .85rem}
+            nav p a{font-size:.88rem;background:#fff2d6;color:#754504;padding:.2rem .5rem;border-radius:.3rem}
+            #index:not(:checked)~ol,#warnings:checked~main details:not(.warning-path),
+            #warnings:checked~nav li:not(.warning-path){display:none}
+            #warnings:checked+label{background:#ffedc5;padding:.2rem .4rem}
+            details:target>summary{outline:2px solid #18788a;outline-offset:-2px}
+            .top{position:fixed;bottom:1rem;right:1rem;background:#fff;padding:.35rem .7rem;border:1px solid #c8d6e1;border-radius:1rem}
+            header{overflow-wrap:anywhere}
+            nav:empty{display:none}
+            </style></head><body id="top"><header><h1>VTT structural review</h1>
             """);
+        if (selection != null)
+            html.Append($"<p>{Escape(selection.Description)}. Counts cover matching subtrees and parent headings. Other steps, including parent setup, may be omitted.</p>");
         html.Append($"<strong>{counts.GetValueOrDefault("tf")} fixtures · {counts.GetValueOrDefault("tc")} test cases · ");
         html.Append($"{counts.GetValueOrDefault("tc_definition")} case definitions · {counts.GetValueOrDefault("function_definition")} function definitions</strong>");
-        html.Append($"<p>{root.Walk().Count(i => i.Status == Status.Inactive)} explicitly inactive · {root.Walk().Count(i => i.Unsupported)} incomplete or unsupported entries</p>");
-        var external = root.Walk().Count(i => i.Values?.External == true);
+        html.Append($"<p>{items.Count(i => i.Status == Status.Inactive)} explicitly inactive · {warnings.Count} entries with warnings</p>");
+        var external = items.Count(i => i.Values?.External == true);
         if (external > 0) html.Append($"<p>{external} external calls · CAPL and .NET targets are unverified. No external code is loaded.</p>");
         html.Append("<p>Source order only. Declarations show initial values. Calls and conditions are not evaluated. Expand an operation to inspect its XML.</p>");
         html.Append("<p>Titles and names label sections. Other metadata such as IDs, attributes, trace links and failure settings is omitted.</p></header>");
-        Write(root, html);
-        return html.Append("</body></html>").ToString();
+        if (warnings.Count > 0)
+            html.Append("<input type=\"checkbox\" id=\"warnings\"/> <label for=\"warnings\">Show only warnings and their parents</label>");
+        html.Append("<nav aria-label=\"Report navigation\">");
+        if (warnings.Count > 0)
+        {
+            html.Append("<strong>Warnings by element</strong> · jump to first occurrence<p>");
+            foreach (var group in warnings.GroupBy(i => i.Tag).OrderByDescending(g => g.Count()))
+                html.Append($"<a href=\"#{ids[group.First().Source]}\">{Escape(group.Key)} ({group.Count()})</a>");
+            html.Append("</p>");
+        }
+        var index = items.Where(i => i.Tag is "tf" or "tc" or "ts" or "tc_definition" or "function_definition" or "ts_definition").ToList();
+        if (index.Count > 0)
+        {
+            html.Append($"<input type=\"checkbox\" id=\"index\"/> <label for=\"index\">Browse fixtures, cases, sequences and definitions ({index.Count})</label><ol>");
+            foreach (var i in index)
+            {
+                var depth = i.Source.Ancestors(Table.Ns+"tf").Count();
+                var context = warningPath.Contains(i.Source) ? "warning-path" : "";
+                html.Append($"<li class=\"{context}\" style=\"padding-left:{depth}rem\"><a href=\"#{ids[i.Source]}\">{i.Label} · {Escape(i.Title)}</a></li>");
+            }
+            html.Append("</ol>");
+        }
+        html.Append("</nav><a class=\"top\" href=\"#top\">Back to top</a><main>");
+        Write(root, html, ids, warningPath);
+        return html.Append("</main></body></html>").ToString();
     }
 
-    static void Write(Item item, StringBuilder html)
+    static void Write(Item item, StringBuilder html, Dictionary<XElement,string> ids, HashSet<XElement> warningPath)
     {
+        if (!ids.TryGetValue(item.Source, out var id)) return;
         bool section = Table.Sections.ContainsKey(item.Tag);
-        html.Append($"\n<details data-tag=\"{Escape(item.Tag)}\" data-status=\"{item.Status}\"");
+        html.Append($"\n<details id=\"{id}\" data-tag=\"{Escape(item.Tag)}\" data-status=\"{item.Status}\"");
+        if (warningPath.Contains(item.Source)) html.Append(" class=\"warning-path\"");
         if (section || item.Children.Count > 0) html.Append(" open=\"open\"");
         html.Append("><summary>");
         var flag = item.Status switch {
@@ -84,7 +132,7 @@ static class Report
             html.Append("<pre>").Append(Escape(item.Source.ToString())).Append("</pre>");
         else if (item.Children.Count == 0)
             html.Append("<div class=\"empty\">No reviewable entries in this section.</div>");
-        foreach (var child in item.Children) Write(child, html);
+        foreach (var child in item.Children) Write(child, html, ids, warningPath);
         html.Append("</details>\n");
     }
 

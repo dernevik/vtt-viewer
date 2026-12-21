@@ -29,6 +29,19 @@ dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt loc
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
 ```
 
+### Navigate or narrow a report
+
+Use the expandable index to jump to a fixture, case, sequence or definition. Each warning count links to the first occurrence of that element. **Show only warnings and their parents** hides unaffected entries until unchecked. Reports use local anchors and CSS, with no JavaScript.
+
+To generate a smaller report, append one filter to the render command.
+
+```powershell
+dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/cabin.html --fixture "Cabin lighting"
+dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/brakes.html --case "Brake lamps follow the pedal"
+```
+
+Filters match the full displayed title ignoring case and surrounding whitespace. All matches appear once in source order. A miss returns an error and leaves existing output intact. Parent headings and activation status remain visible, but parent setup, cleanup and unrelated definitions may be omitted. Use the full report to review context. Filtering does not redact sensitive data.
+
 ### Check a directory
 
 ```powershell
