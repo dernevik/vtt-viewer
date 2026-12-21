@@ -35,6 +35,30 @@ try {
         '//details[@data-tag="preparation"]/details/summary[contains(., "4 s")]'
     )) { Assert-Review ($null -ne $doc.SelectSingleNode($pattern)) $pattern }
 
+    [xml]$values = Read-Review (Join-Path $PSScriptRoot 'fixtures\values.vtt')
+    $rows = $values.SelectNodes('//span[@data-kind="Assignment"]')
+    Assert-Review ($rows.Count -eq 7) 'Assignment count'
+    $checks = @(
+        'SysVar Bench::Dial::Scale::7 ← 0',
+        '$delay (declared in Test case) ← 0023',
+        'Signal Lab::Meter ← Low & slow (value table)',
+        '$copy (declared in Test case) ← Signal Gauge.Needle (short path)',
+        '$absent (unresolved variable) ← <script>&',
+        'Unknown|path (unrecognized object path) ← Unsupported expression',
+        '$copy (declared in Test case) ← Missing or multiple operands'
+    )
+    for ($i = 0; $i -lt $checks.Count; $i++) {
+        Assert-Review ($rows[$i].InnerText -ceq $checks[$i]) "Assignment $i"
+    }
+    Assert-Review ($values.SelectNodes('//script').Count -eq 0) 'Unescaped value'
+    Assert-Review ($values.SelectNodes('//details[@data-tag="set"]/summary/span[@class="warn"]').Count -eq 1) 'SET uncertainty'
+    $durations = $values.SelectNodes('//span[@data-kind="Duration"]')
+    Assert-Review ($durations[0].InnerText -ceq '$delay ms (declared in Test case)') 'Local variable shadowing'
+    Assert-Review ($durations[1].InnerText -ceq '0.010 unit unspecified') 'Invented unit or changed precision'
+    Assert-Review ($durations[2].InnerText -ceq '$delay s (declared in Test table)') 'Outer variable lookup'
+    Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
+    Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
+
     $ns = 'http://www.vector-informatik.de/ITE/TestTable/1.0'
     [IO.File]::WriteAllText($inputFile, "<tt xmlns='$ns'/>")
     $empty = Read-Review $inputFile

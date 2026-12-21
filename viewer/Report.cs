@@ -28,6 +28,9 @@ static class Report
             .flag{background:#fbe2e2;color:#8f2334}.warn{background:#fff1d2;color:#81510c}
             pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;padding:1rem;background:#eff3f7}
             .empty{color:#52657a;padding:.4rem}
+            .value{display:block;margin:.25rem 0 0 1.2rem;font: .92rem/1.6 Consolas,monospace;white-space:pre-wrap}
+            .value small{font: .8rem system-ui;color:#52657a}
+            .value .issue{color:#9a370a}
             [data-status="Inactive"]{border-left-color:#ac4556}
             [data-status="Inherited"]>summary{color:#586674}
             [data-tag="if"],[data-tag="else"],[data-tag="elseif"],[data-tag="for"],[data-tag="foreach"],[data-tag="while"]{border-left-color:#775797}
@@ -36,8 +39,8 @@ static class Report
             """);
         html.Append($"<strong>{counts.GetValueOrDefault("tf")} fixtures · {counts.GetValueOrDefault("tc")} test cases · ");
         html.Append($"{counts.GetValueOrDefault("tc_definition")} case definitions · {counts.GetValueOrDefault("function_definition")} function definitions</strong>");
-        html.Append($"<p>{root.Walk().Count(i => i.Status == Status.Inactive)} explicitly inactive · {root.Walk().Count(i => i.Unsupported)} unsupported entries including unresolved calls</p>");
-        html.Append("<p>Source order only. Conditions are not evaluated. Expand unsupported items to inspect their XML. Calls are not resolved.</p>");
+        html.Append($"<p>{root.Walk().Count(i => i.Status == Status.Inactive)} explicitly inactive · {root.Walk().Count(i => i.Unsupported)} incomplete or unsupported entries</p>");
+        html.Append("<p>Source order only. Declarations show initial values. Calls and conditions are not evaluated. Expand an operation to inspect its XML.</p>");
         html.Append("<p>Titles and names label sections. Other metadata such as IDs, attributes, trace links and failure settings is omitted.</p></header>");
         Write(root, html);
         return html.Append("</body></html>").ToString();
@@ -56,13 +59,35 @@ static class Report
             _ => ""
         };
         if (flag.Length > 0) html.Append($"<span class=\"flag\">{flag}</span>");
-        if (item.Unsupported) html.Append("<span class=\"warn\">Unsupported</span>");
-        html.Append($"<b>{Escape(item.Label)}</b> {Escape(item.Title)}</summary>");
+        if (item.Unsupported) html.Append(item.Values == null ? "<span class=\"warn\">Unsupported</span>" :
+            "<span class=\"warn\">Incomplete</span>");
+        html.Append($"<b>{Escape(item.Label)}</b> {Escape(item.Title)}");
+        if (item.Values != null)
+            foreach (var line in item.Values.Lines)
+            {
+                html.Append($" <span class=\"value\" data-kind=\"{line.Kind}\">");
+                if (line.Target != null)
+                {
+                    WriteOperand(line.Target, html);
+                    html.Append(line.Kind == LineKind.Declaration ? " initially " : " ← ");
+                }
+                WriteOperand(line.Value, html, line.Unit);
+                html.Append("</span>");
+            }
+        html.Append("</summary>");
         if (!section)
             html.Append("<pre>").Append(Escape(item.Source.ToString())).Append("</pre>");
         else if (item.Children.Count == 0)
             html.Append("<div class=\"empty\">No reviewable entries in this section.</div>");
         foreach (var child in item.Children) Write(child, html);
         html.Append("</details>\n");
+    }
+
+    static void WriteOperand(Operand operand, StringBuilder html, string? unit = null)
+    {
+        html.Append(operand.Unknown ? "<span class=\"issue\">" : "<span>");
+        html.Append(Escape(operand.Text)).Append("</span>");
+        if (unit != null) html.Append(' ').Append(Escape(unit));
+        if (operand.Note != null) html.Append($"<small> ({Escape(operand.Note)})</small>");
     }
 }

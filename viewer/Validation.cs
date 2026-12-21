@@ -9,7 +9,7 @@ static class Validation
     // a case outside its parent or swapping unlike siblings fails validation.
     public static void Check(XElement source, string html)
     {
-        var expected = new Queue<(string Tag, bool End, string Title, string Status)>();
+        var expected = new Queue<(string Tag, bool End, string Title, string Status, int Rows)>();
         // Include direct operations, plus paths to flags or sections embedded
         // inside otherwise opaque payloads. Build this set from the XML alone.
         var visible = new HashSet<XElement>();
@@ -37,9 +37,15 @@ static class Validation
                 ? "Unknown" : inactive ? "Inactive" : disabled ? "Inherited" : "Normal";
             var title = node.Element(ns+"title")?.Value.Trim();
             if (string.IsNullOrEmpty(title)) title = node.Element(ns+"name")?.Value.Trim();
-            expected.Enqueue((tag, false, section ? title ?? "" : "", status));
+            int rows = tag switch {
+                "variables" => node.Elements(ns+"variable_definition").Count(),
+                "assignment" or "wait" => 1,
+                "set" or "statechange" => node.Elements(ns+"in").Elements(ns+"assignment").Count(),
+                _ => 0
+            };
+            expected.Enqueue((tag, false, section ? title ?? "" : "", status, rows));
             foreach (var child in node.Elements().Where(visible.Contains)) Visit(child, disabled || inactive);
-            expected.Enqueue((tag, true, "", ""));
+            expected.Enqueue((tag, true, "", "", 0));
         }
         Visit(source, false);
 
@@ -48,8 +54,11 @@ static class Validation
         });
         var open = new Stack<string>();
         string? titleToCheck = null;
+        int remaining = 0;
         while (reader.Read())
         {
+            if (reader.Name == "span" && reader.NodeType == XmlNodeType.Element && reader.GetAttribute("data-kind") != null)
+                remaining--;
             if (reader.Name == "summary" && reader.NodeType == XmlNodeType.Element && titleToCheck != null)
             {
                 var text = XElement.Load(reader.ReadSubtree()).Value;
@@ -58,6 +67,7 @@ static class Validation
                 titleToCheck = null;
             }
             if (reader.Name != "details") continue;
+            if (remaining != 0) throw new InvalidDataException("Value row count mismatch.");
             bool end = reader.NodeType == XmlNodeType.EndElement;
             string tag = end ? open.Pop() : reader.GetAttribute("data-tag")!;
             if (!end) open.Push(tag);
@@ -65,6 +75,7 @@ static class Validation
                 (!end && next.Status != reader.GetAttribute("data-status")))
                 throw new InvalidDataException("Entry order, nesting or activation mismatch.");
             if (!end && next.Title.Length > 0) titleToCheck = next.Title;
+            remaining = next.Rows;
         }
         if (expected.Count != 0) throw new InvalidDataException("Missing sections.");
     }
@@ -73,6 +84,7 @@ static class Validation
     {
         int ok = 0, failed = 0, fixtures = 0, cases = 0, inactive = 0, inherited = 0;
         var unknown = new Dictionary<string,int>();
+        int assignments = 0, incomplete = 0, declarations = 0, sourceAssignments = 0;
         var options = new EnumerationOptions {
             RecurseSubdirectories = true, IgnoreInaccessible = false,
             AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive
@@ -83,12 +95,21 @@ static class Validation
                 var source = Table.Read(path);
                 var model = Table.Parse(source);
                 Check(source, Report.Render(model));
+                sourceAssignments += source.Descendants(Table.Ns+"assignment").Count();
                 foreach (var item in model.Walk()) {
                     if (item.Tag == "tf") fixtures++;
                     if (item.Tag == "tc") cases++;
                     if (item.Status == Status.Inactive) inactive++;
                     if (item.Status == Status.Inherited) inherited++;
                     if (item.Unsupported) unknown[item.Tag] = unknown.GetValueOrDefault(item.Tag) + 1;
+                    if (item.Values != null)
+                        foreach (var line in item.Values.Lines)
+                        {
+                            if (line.Kind == LineKind.Declaration) declarations++;
+                            if (line.Kind != LineKind.Assignment) continue;
+                            assignments++;
+                            if (line.Incomplete) incomplete++;
+                        }
                 }
                 ok++;
             }
@@ -98,7 +119,8 @@ static class Validation
             }
         }
         Console.WriteLine($"Passed {ok}, failed {failed}. Fixtures {fixtures}, cases {cases}, inactive {inactive}, inherited {inherited}.");
-        Console.WriteLine($"Unsupported entries (including unresolved calls): {unknown.Values.Sum()}");
+        Console.WriteLine($"Assignment rows {assignments} / {sourceAssignments} source assignments, incomplete operands {incomplete}. Declarations {declarations}.");
+        Console.WriteLine($"Incomplete or unsupported entries (including unresolved calls): {unknown.Values.Sum()}");
         foreach (var pair in unknown.OrderByDescending(p => p.Value)) Console.WriteLine($"{pair.Key} {pair.Value}");
         return failed > 0 || ok == 0 ? 1 : 0;
     }

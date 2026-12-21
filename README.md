@@ -16,7 +16,9 @@ Open the generated HTML locally. The automotive demo checks brake lamps on pedal
 
 The second example demonstrates nested fixtures, branches, loops, inactive cases and standalone definitions. Expand a warning to inspect the XML. Reports are self-contained and include source content. The output directory is created if needed and a successful render replaces the named HTML file.
 
-The viewer preserves source order. It treats an explicit false or zero activation flag as disabling the subtree, including children marked active. Missing flags inherit the parent state. Conditions, loop iterations and calls are not evaluated. Only simple literal waits get a value and unit summary. Most other operations currently show a warning and escaped XML. See [design and limits](documentation/DESIGN.md).
+The viewer preserves source order. It treats an explicit false or zero activation flag as disabling the subtree, including children marked active. Missing flags inherit the parent state. Conditions, loop iterations and calls are not evaluated.
+
+SET operations and state change inputs list assignments in order. The arrow points to the destination. Variable declarations show initial values. A reference such as `$delay` identifies the nearest matching declaration without substituting a runtime value. Waits retain the original value and unit. Expand an operation to check its source XML, including the full object path. See [design and limits](documentation/DESIGN.md).
 
 ### Check a directory
 

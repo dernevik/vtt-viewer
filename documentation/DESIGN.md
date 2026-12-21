@@ -8,3 +8,9 @@ The .NET console project in `viewer/` runs independently of the older PowerShell
 - `Program.cs` checks the report before replacing the output. Batch mode processes one file at a time without saving reports or following directory reparse points. It holds a full document and its report in memory. Large files can be expensive.
 
 Keep the direct transforms available for operation-level comparisons. Extend the item model and synthetic tests as individual operations become interpretable. Keep unresolved operands visible and preserve their source when adding summaries.
+
+## Values and assignments
+
+`Values.cs` constructs ordered value rows for the report. Constants keep their literal spelling. Variable references use exact names in the nearest enclosing container with a matching direct variables block. Duplicate names at that level are ambiguous. This is a lexical lookup and does not simulate assignments, control flow, activation or external data. Known system variable and database signal token layouts receive compact labels. These labels are for display only and may omit qualifiers. Unrecognized paths remain visible. Missing operands, expressions and unspecified wait units keep the operation marked incomplete.
+
+Validation checks the number of rendered value rows for each recognized operation. The batch summary also compares assignments displayed with all assignment elements in successful source files. A row can contain a warning. A full count alone cannot establish operand correctness.

@@ -6,7 +6,7 @@ namespace Viewer;
 enum Status { Normal, Inactive, Inherited, Unknown }
 
 record Item(string Tag, string Label, string Title, Status Status,
-            XElement Source, List<Item> Children, bool Unsupported)
+            XElement Source, List<Item> Children, bool Unsupported, ValueSummary? Values)
 {
     public IEnumerable<Item> Walk() => Children.SelectMany(c => c.Walk()).Prepend(this);
 }
@@ -79,16 +79,14 @@ static class Table
         if (title.Length == 0) title = name;
         if (title.Length == 0 && tag is "tc" or "tc_definition") title = Field("tcid");
         bool unsupported = false;
+        var values = section ? null : Values.Describe(e, tag);
         if (!section)
         {
             label = tag;
-            if (tag == "wait" && e.Elements(Ns+"time").ToArray() is [var time] &&
-                time.Elements(Ns+"value").ToArray() is [var operand] &&
-                operand.Elements().ToArray() is [var value] && value.Name == Ns+"const" &&
-                !string.IsNullOrWhiteSpace(value.Value))
+            if (values != null)
             {
-                label = "Wait";
-                title = (value.Value.Trim()+" "+time.Element(Ns+"unit")?.Value.Trim()).Trim();
+                label = values.Label;
+                unsupported = values.Incomplete;
             }
             else if (tag is "ttfunction" or "tttestcase" or "tttestcaselist" or "tttestsequence"
                      or "netfunction" or "nettestcase" or "nettestcaselist" or "caplfunction" or "capltestcase")
@@ -105,6 +103,6 @@ static class Table
                     title = string.Join(" · ", e.DescendantsAndSelf().Where(x => !x.HasElements).Select(x => x.Value.Trim()));
             }
         }
-        return new(tag, label!, title, status, e, children, unsupported);
+        return new(tag, label!, title, status, e, children, unsupported, values);
     }
 }
