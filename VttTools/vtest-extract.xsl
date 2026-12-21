@@ -69,12 +69,18 @@
             <!-- Prefer const; else try best-effort variable display -->
             <xsl:variable name="const" select="normalize-space(tt:time/tt:value/tt:const)"/>
             <xsl:variable name="unit" select="normalize-space(tt:time/tt:unit)"/>
+            <xsl:variable name="unitLower" select="translate($unit,'MS','ms')"/>
             <xsl:choose>
+                <!-- Keep unspecified or unfamiliar units literal. -->
+                <xsl:when test="$const!='' and not($unitLower='ms' or $unitLower='s')">
+                    <label><xsl:value-of select="$const"/></label>
+                    <unit><xsl:value-of select="$unit"/></unit>
+                </xsl:when>
                 <xsl:when test="$const!=''">
                     <!-- normalize to ms if unit is 's' -->
                     <xsl:variable name="ms">
                         <xsl:choose>
-                            <xsl:when test="translate($unit,'S','s')='s'">
+                            <xsl:when test="$unitLower='s'">
                                 <xsl:value-of select="format-number(number($const) * 1000,'0')"/>
                             </xsl:when>
                             <xsl:otherwise>

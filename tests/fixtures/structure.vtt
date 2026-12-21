@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt>
+    <tc><title>Standalone</title></tc>
+    <tg>
+      <title>Group A</title>
+      <tf>
+        <title>Branch &amp; &lt;script&gt;</title>
+        <preparation><wait><time><value><const>4</const></value><unit>s</unit></time></wait></preparation>
+        <tc>
+          <title>Before</title>
+          <if>
+            <compare><eq><variable>mode</variable><value><const>2</const></value></eq></compare>
+            <for>
+              <loopvar>counter</loopvar>
+              <future_step><text>&lt;script&gt;literal&lt;/script&gt;</text></future_step>
+            </for>
+          </if>
+          <elseif><while><break/></while></elseif>
+          <else><foreach><ttfunction><name>Later</name></ttfunction></foreach></else>
+        </tc>
+        <tf>
+          <title>Nested</title>
+          <ts>
+            <tc><title>Child</title><active>true</active><wait><active>0</active></wait></tc>
+            <tttestcase><name>Missing</name></tttestcase>
+          </ts>
+          <active>false</active>
+        </tf>
+        <tc><title>After</title><active>1</active></tc>
+        <completion><unknown xmlns="urn:other"><title>Notice</title></unknown></completion>
+      </tf>
+    </tg>
+  </tt>
+  <ttlib>
+    <tc_definitions><tc_definition><name>Reusable</name></tc_definition></tc_definitions>
+    <function_definitions><function_definition><name>Later</name><active>maybe</active></function_definition></function_definitions>
+    <ts_definitions><ts_definition><name>Plan</name></ts_definition></ts_definitions>
+  </ttlib>
+</ttroot>

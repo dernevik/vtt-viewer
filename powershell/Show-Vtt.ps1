@@ -2,6 +2,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Path,             # .vtt input
   [string]$Fixture = '',                                   # fixture title to render (exact match)
   [ValidateSet('html','md')][string]$Format = 'html',      # output format
+  [switch]$Direct,                                         # use the direct HTML stylesheet
+  [switch]$NoOpen,
   [switch]$EmitVttx                                        # stop after extractor emits the intermediate XML
 )
 $ErrorActionPreference = 'Stop'
@@ -9,16 +11,12 @@ $ErrorActionPreference = 'Stop'
 # ---------- resolve paths ----------
 $src = (Resolve-Path -LiteralPath $Path).Path
 $dir = Split-Path $src -Parent
-[Environment]::CurrentDirectory = $dir
-
-$extractXsl = 'C:\Scripts\VttTools\vtest-extract.xsl'
-$renderXsl  = if ($Format -eq 'md') {
-  'C:\Scripts\VttTools\vttx-to-markdown.xsl'
-} else {
-  'C:\Scripts\VttTools\vttx-to-html.xsl'
+if ($EmitVttx -and $Direct) { throw 'Choose either -Direct or -EmitVttx.' }
+$tools = Join-Path $PSScriptRoot '..\VttTools'
+if (-not (Test-Path -LiteralPath $tools -PathType Container)) {
+  # Older installs placed the script alongside the VttTools directory.
+  $tools = Join-Path $PSScriptRoot 'VttTools'
 }
-if (-not (Test-Path $extractXsl)) { throw "Extractor XSL not found: $extractXsl" }
-if (-not (Test-Path $renderXsl))  { throw "Renderer XSL not found:  $renderXsl"  }
 
 $intPath = Join-Path $dir ([IO.Path]::GetFileNameWithoutExtension($src) + '_intermediate.xml')
 $outExt  = if ($Format -eq 'md') { '.md' } else { '.html' }
@@ -53,46 +51,44 @@ function Compile-Xslt([string]$xslPath) {
 
 }
 
-# ---------- 1) extract ----------
-$extractor = Compile-Xslt $extractXsl
-$inReader  = [System.Xml.XmlReader]::Create($src, $readerSettings)
-$intWriter = [System.Xml.XmlWriter]::Create($intPath, (New-Object System.Xml.XmlWriterSettings -Property @{ Indent = $true; Encoding = [Text.UTF8Encoding]::new($false) }))
-
-try {
-  $extractor.Transform($inReader, $null, $intWriter)
-} finally {
-  if ($intWriter) { $intWriter.Close() }
-  if ($inReader)  { $inReader.Close()  }
+function Invoke-VttTransform($stylesheet, $source, $destination, $parameters) {
+  $transform = Compile-Xslt (Join-Path $tools $stylesheet)
+  $reader = [System.Xml.XmlReader]::Create($source, $readerSettings)
+  try {
+    # Keep an existing report intact if parsing or transformation fails.
+    $temp = Join-Path $dir ([IO.Path]::GetRandomFileName())
+    $stream = [IO.File]::Open($temp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write)
+    try {
+      try {
+        $transform.Transform($reader, $parameters, $stream)
+      } finally {
+        $stream.Dispose()
+      }
+      [IO.File]::Copy($temp, $destination, $true)
+    } finally {
+      [IO.File]::Delete($temp)
+    }
+  } finally {
+    $reader.Dispose()
+  }
 }
 
-if ($EmitVttx) {
-  Write-Host "Wrote $intPath" -ForegroundColor Green
-  return
+# ---------- choose pipeline ----------
+if ($EmitVttx -or ($Format -eq 'html' -and -not $Direct)) {
+  Invoke-VttTransform 'vtest-extract.xsl' $src $intPath $null
+  if ($EmitVttx) {
+    Write-Host "Wrote $intPath"
+    return
+  }
+  $renderInput = $intPath
+  $stylesheet = 'vttx-to-html.xsl'
+} else {
+  $renderInput = $src
+  $stylesheet = if ($Format -eq 'md') { 'vtest-to-markdown.xsl' } else { 'vtest-to-html.xsl' }
 }
-
-# ---------- 2) render ----------
-$renderer  = Compile-Xslt $renderXsl
-$intReader = [System.Xml.XmlReader]::Create($intPath, $readerSettings)
-$outWriter = New-Object System.IO.StreamWriter($outPath, $false, [System.Text.Encoding]::UTF8)
 
 $renderArgs = New-Object System.Xml.Xsl.XsltArgumentList
 if ($Fixture) { $renderArgs.AddParam('fixture','', $Fixture) }
-
-try {
-  # correct 3-arg overload: (XmlReader, XsltArgumentList, TextWriter)
-  $renderer.Transform($intReader, $renderArgs, $outWriter)
-} catch {
-  $e  = $_.Exception
-  $xe = if ($e.InnerException) { $e.InnerException } else { $e }
-  Write-Host ("Transform error in {0}: {1}" -f $xslPath, $xe.Message) -ForegroundColor Red
-  if ($xe -is [System.Xml.Xsl.XsltException]) {
-    Write-Host ("URI: {0}`nLine: {1}  Col: {2}" -f $xe.SourceUri, $xe.LineNumber, $xe.LinePosition) -ForegroundColor Yellow
-  }
-  throw
-} finally {
-  if ($outWriter) { $outWriter.Close() }
-  if ($intReader) { $intReader.Close() }
-}
-
-Write-Host "Wrote $outPath" -ForegroundColor Green
-if ($Format -eq 'html') { Start-Process $outPath }
+Invoke-VttTransform $stylesheet $renderInput $outPath $renderArgs
+Write-Host "Wrote $outPath"
+if ($Format -eq 'html' -and -not $NoOpen) { Start-Process -FilePath $outPath }

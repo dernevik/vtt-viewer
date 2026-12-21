@@ -1,170 +1,81 @@
-# vtt-viewer
+# VTT Viewer
 
-Small utility to view Vector vTESTstudio “.vtt” files outside the tool.
-Transforms .vtt into readable HTML or Markdown for code review (VS Code, Gerrit, GitHub).
+Generate a local review of a Vector vTESTstudio test table. The viewer does not execute tests. Coverage is partial.
 
-## What this is
-XSLT stylesheets plus a tiny PowerShell wrapper.
-Outputs a readable listing of fixtures, preparation/steps/completion.
-No dependencies on Vector tools at runtime (just Windows + PowerShell + .NET’s XSLT).
+## Structural viewer
 
-## Features
-- Expands STATECHANGE / STATECHECK (IN / WAIT / EXPECTED)
-- Renders AWAITVALUEMATCH, SET, DIAG
-- Handles VARIABLES / VARIABLE_DEFINITION and ASSIGNMENT
-- Covers OCCURRENCE_COUNT, CHECK_DEACTIVATION, NOVALUECHANGE
-- Displays CAPLINLINE code blocks and external CAPL calls (notes path if present in the VTT)
+Use the .NET 9 SDK from the repository root. The viewer has no external package dependencies.
 
-## Install (Windows + PowerShell)
-### Clone the repo (example path shown):
-```
-git clone https://github.com/dernevik/vtt-viewer.git C:\Repos\vtt-viewer
+```powershell
+dotnet build viewer -c Release
+dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/demo.html
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/structure.vtt local-output/structure.html
 ```
 
-### Optional: create a junction so the tools are available under a stable path (example path shown):
-```
-if (Test-Path 'C:\Scripts\VttTools') { Rename-Item 'C:\Scripts\VttTools' 'C:\Scripts\VttTools.bak' -Force }
-New-Item -ItemType Junction -Path 'C:\Scripts\VttTools' -Target 'C:\Repos\vtt-viewer\VttTools' | Out-Null
-```
-### Info: Uninstall / revert the junction:
-```
-Remove-Item 'C:\Scripts\VttTools' -Force      # removes junction only
-# (optional) restore your backup if you created one earlier
-Rename-Item 'C:\Scripts\VttTools.bak' 'C:\Scripts\VttTools'
-```
-Copy the available script
-```
-Show-Vtt.ps1
-```
-to a suitable location, e.g., \Scripts\
+Open the generated HTML locally. The automotive demo checks brake lamps on pedal press and release, cabin lighting on door opening, and an optional reading lamp under an inactive fixture. All inputs, outputs, IDs and timings are illustrative. This is a synthetic viewer example with no verified vTESTstudio import or execution support.
 
-Also update your $PROFILE, and add the snippet provided:
-```
-snippet-for-profile.ps1
-```
-## List fixtures quickly (PowerShell profile helper)
+The second example demonstrates nested fixtures, branches, loops, inactive cases and standalone definitions. Expand a warning to inspect the XML. Reports are self-contained and include source content. The output directory is created if needed and a successful render replaces the named HTML file.
 
-Add a small helper to your PowerShell profile so you can list fixture names from any .vtt.
+The viewer preserves source order. It treats an explicit false or zero activation flag as disabling the subtree, including children marked active. Missing flags inherit the parent state. Conditions, loop iterations and calls are not evaluated. Only simple literal waits get a value and unit summary. Most other operations currently show a warning and escaped XML. See [design and limits](documentation/DESIGN.md).
 
-Open your profile:
-```
-notepad $PROFILE
-```
-(create the file if it doesn’t exist)
+### Check a directory
 
-Paste ONE of the versions below and save.
-
-Version A (original):
-```
-function Get-VttFixtures {
-param([Parameter(Mandatory)][string]$Path)
-$Path = (Resolve-Path $Path).Path
-[xml]$doc = Get-Content -LiteralPath $Path -Raw
-$ns = New-Object System.Xml.XmlNamespaceManager($doc.NameTable)
-$ns.AddNamespace('tt','http://www.vector-informatik.de/ITE/TestTable/1.0
-') | Out-Null
-$doc.SelectNodes('//tt:tf/tt:title', $ns) |
-ForEach-Object { $_.InnerText } |
-Sort-Object -Unique
-}
-Set-Alias vttf Get-VttFixtures
-```
-Version B (shorter; uses Select-Xml):
-```
-function Get-VttFixtures {
-param([Parameter(Mandatory)][string]$Path)
-$ns = @{ tt = 'http://www.vector-informatik.de/ITE/TestTable/1.0
-' }
-Select-Xml -Path $Path -XPath '//tt:tf/tt:title' -Namespace $ns |
-ForEach-Object { $_.Node.InnerText } |
-Sort-Object -Unique
-}
-Set-Alias vttf Get-VttFixtures
+```powershell
+dotnet viewer/bin/Release/net9.0/Viewer.dll validate tests/fixtures
+# Optional, when a private collection is available
+dotnet viewer/bin/Release/net9.0/Viewer.dll validate local-samples
 ```
 
-Reload your profile (or open a new terminal):
-```
-. $PROFILE
+Validation recursively renders each VTT in memory and checks the resulting markup against the XML. It prints aggregate counts and unsupported tags. Failed files are identified by relative path. Keep this output local. A failed check or an empty directory returns a nonzero exit code. Unsupported operations are counted separately from failures.
+
+## Legacy XSLT comparison
+
+From the repository root on Windows, use Windows PowerShell 5.1 or PowerShell 7 with permission to run local scripts. The runner uses .NET XSLT and the checked-in stylesheets. No profile edits, junctions or Vector installation are needed.
+
+```powershell
+.\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -Direct -NoOpen
 ```
 
-### Usage examples:
-List fixtures:
-```
-vttf .\your.vtt
-```
-Copy list to clipboard:
-```
-vttf .\your.vtt | clip
-```
-Use a fixture from the list (remember to quote names with spaces or punctuation):
-```
-vtt .\your.vtt -Fixture "Diagnostics And Communication"
-vtt .\your.vtt -Fixture "ECUReset (11)"
+Open `examples/demo_generic_automotive.html` to review the lighting checks. Omit `-NoOpen` to launch the default HTML viewer. Direct XSLT shows the assignments and expected lamp values. It can omit structures, reorder cases and hide activation flags, including the inactive reading lamp fixture.
+
+```powershell
+.\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -Direct -Fixture "Exterior lighting" -NoOpen
+.\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -Format md -Fixture "Cabin lighting"
 ```
 
-Works with large .vtt files; both versions load once and query titles.
+Markdown uses the direct stylesheet. It includes raw object paths and may contain unescaped Markdown or HTML from the input. Review it as text or use a preview that disables raw HTML. Direct filters are case-sensitive after whitespace normalization. A miss can produce an empty listing.
 
-The namespace URI must be exactly:
-http://www.vector-informatik.de/ITE/TestTable/1.0
+## Compare the experimental VTTX pipeline
 
+For compatibility, HTML without `-Direct` still extracts `*_intermediate.xml` and renders it. This path skips fixture preparation and marks the demo's state changes and checks as unhandled. Its fixture filter ignores ASCII case. Use `-EmitVttx` alone to stop after extraction.
 
-## Usage
-
-### HTML for a specific fixture:
-```
-vtt .\<filename.vtt> -Fixture <fixture name>
+```powershell
+.\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -EmitVttx
+.\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -NoOpen
 ```
 
-### Markdown instead of HTML:
-```
-vtt .\<filename.vtt> -Fixture <fixture name> -Format md
+Reports are written beside the input as `<stem>[_<sanitized-fixture>].html` or `.md`. **Matching files are overwritten.** Both HTML paths use the same name. Use separate input copies to retain both. Keep private inputs and reports in the ignored directories described in [the test data policy](documentation/TEST_DATA_POLICY.md).
+
+## Optional session aliases
+
+Dot-source the helper from its checkout location. Listing fixtures also writes the intermediate file.
+
+```powershell
+. .\powershell\snippet-for-profile.ps1
+vttf .\examples\demo_generic_automotive.vtt
+vtt .\examples\demo_generic_automotive.vtt -Direct -NoOpen
 ```
 
-### Fixture name with spaces:
-If the fixture name contains spaces, quote it
-```
-vtt .\<filename.vtt> -Fixture "Power Sleep Management"
+## Regression checks
+
+After the Release build, run both suites in PowerShell 7.7.
+
+```powershell
+.\tests\structure.ps1
+.\tests\render.ps1
 ```
 
-### List fixture titles in a .vtt
-```
-$ns = @{ tt = 'http://www.vector-informatik.de/ITE/TestTable/1.0' }
-Select-Xml -Path .\your.vtt -XPath '//tt:tf/tt:title' -Namespace $ns |
-  ForEach-Object { $_.Node.InnerText }
-```
-
-### Entire file (no fixture filter):
-```
-vtt .\<filename.vtt>
-```
-Or, Markdown
-```
-vtt .\<filename.vtt> -Format md
-```
-
-## Examples (included in this repo under examples/)
-demo_generic_automotive.vtt (two fixtures to demo -Fixture)
-```
-vtt .\examples\demo_generic_automotive.vtt
-vtt .\examples\demo_generic_automotive.vtt -Fixture Power_Sleep_Management
-vtt .\examples\demo_generic_automotive.vtt -Fixture Diagnostics_And_Communication -Format md
-```
-
-## Line endings
-This repo includes .gitattributes to keep endings consistent:
-```
-*.xsl text eol=lf
-*.md text eol=lf
-*.ps1 text eol=crlf
-```
-
-If Git warns about CRLF/LF on Windows, that’s normal. The repo stores LF for XSL/MD and CRLF for PS1.
-
-## Execution policy
-If PowerShell blocks the script (execution policy), run once as Admin:
-```
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
+See the [initial audit](documentation/REBOOT_AUDIT.md) for limitations and the proposed next experiment.
 
 ## Disclaimer
 This project is an independent utility provided “as is”, without warranty of any kind.

@@ -1,0 +1,10 @@
+# Structural viewer
+
+The .NET console project in `viewer/` runs independently of the older PowerShell and XSLT experiments. It accepts a Vector TestTable 1.0 `tt` document or a `ttroot` wrapper containing a table and library.
+
+- `Table.cs` reads local XML with DTDs prohibited, no resolver, a 100 million character limit and a depth check of 128 before recursive processing. It builds ordered items with their source elements, labels and activation status. Missing activation inherits the enclosing state. A false or zero flag disables descendants. Unrecognized or duplicate flags get an uncertainty label. This is a display convention pending verification against Vector tooling.
+- `Report.cs` emits script-free HTML with expandable sections. The XML under an operation is an escaped serialization, so whitespace and namespace declarations can differ from the input. Metadata such as trace links and failure settings is omitted at section level. Unsupported operations and unresolved calls retain their source. Steps inside an opaque operation may be visible only in its XML.
+- `Validation.cs` builds an expected traversal directly from source XML, then reads the generated markup and compares entry boundaries, tags, section titles and activation status. It shares the section and metadata vocabulary with the reader. Synthetic assertions provide independent expectations for that vocabulary. Passing validates structure only. It cannot prove values, reference targets, condition semantics or execution behavior.
+- `Program.cs` checks the report before replacing the output. Batch mode processes one file at a time without saving reports or following directory reparse points. It holds a full document and its report in memory. Large files can be expensive.
+
+Keep the direct transforms available for operation-level comparisons. Extend the item model and synthetic tests as individual operations become interpretable. Keep unresolved operands visible and preserve their source when adding summaries.

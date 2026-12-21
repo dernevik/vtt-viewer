@@ -4,18 +4,12 @@ function Show-Vtt {
     [Parameter(Mandatory=$true)][string]$Path,
     [string]$Fixture = '',
     [ValidateSet('html','md')][string]$Format = 'html',
+    [switch]$Direct,
+    [switch]$NoOpen,
     [switch]$EmitVttx
   )
 
-  # Splat only the parameters that are set
-  $args = @{
-    Path    = $Path
-    Fixture = $Fixture
-    Format  = $Format
-  }
-  if ($EmitVttx) { $args.EmitVttx = $true }
-
-  & 'C:\Scripts\Show-Vtt.ps1' @args
+  & "$PSScriptRoot\Show-Vtt.ps1" @PSBoundParameters
 }
 
 Set-Alias vtt Show-Vtt
@@ -37,12 +31,12 @@ function Get-VttFixtures {
   $stem = [IO.Path]::GetFileNameWithoutExtension($full)
   $int  = Join-Path $dir "${stem}_intermediate.xml"
 
-  if (-not (Test-Path $int)) {
+  if (-not (Test-Path -LiteralPath $int)) {
     Write-Error "Intermediate not found: $int"
     return
   }
 
-  [xml]$x = Get-Content -Raw $int
+  [xml]$x = [IO.File]::ReadAllText($int)
   $ns = New-Object System.Xml.XmlNamespaceManager($x.NameTable)
   $ns.AddNamespace('v','urn:vttx:v0.1') | Out-Null
 

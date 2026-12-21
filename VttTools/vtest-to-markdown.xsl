@@ -221,7 +221,7 @@
     <xsl:value-of select="normalize-space(tt:in/tt:assignment/tt:sink/tt:dbobject)"/><xsl:text> = </xsl:text>
     <xsl:choose>
       <xsl:when test="tt:in/tt:assignment/tt:source/tt:valuetable_entry"><xsl:value-of select="normalize-space(tt:in/tt:assignment/tt:source/tt:valuetable_entry)"/></xsl:when>
-      <xsl:otherwise><xsl:value-of select="normalize-space(tt:in/tt:assignment/tt:source/tt:value/tt:const)"/></xsl:otherwise>
+      <xsl:otherwise><xsl:value-of select="normalize-space(tt:in/tt:assignment/tt:source/tt:const | tt:in/tt:assignment/tt:source/tt:value/tt:const)"/></xsl:otherwise>
     </xsl:choose>
     <xsl:text>`</xsl:text><xsl:value-of select="$NL"/>
   </xsl:template>
@@ -367,7 +367,7 @@
     </xsl:variable>
     <xsl:variable name="lhs" select="normalize-space((.//tt:dbobject | .//tt:dbsignal | .//tt:lhs/tt:dbobject | .//tt:left/tt:dbobject)[1])"/>
     <xsl:variable name="rhsNode" select="(.//tt:eq | .//tt:ne | .//tt:gt | .//tt:ge | .//tt:lt | .//tt:le)[1]"/>
-    <xsl:variable name="rhs" select="normalize-space(($rhsNode/tt:valuetable_entry | $rhsNode/tt:value/tt:const | $rhsNode/tt:const | $rhsNode/text())[1])"/>
+    <xsl:variable name="rhs" select="normalize-space(($rhsNode/tt:valuetable_entry | $rhsNode/tt:value/tt:const | $rhsNode/tt:const | $rhsNode/text()[normalize-space()])[1])"/>
     <xsl:value-of select="$indent"/><xsl:text>- `</xsl:text><xsl:value-of select="$lhs"/><xsl:text> </xsl:text><xsl:value-of select="$op"/><xsl:text> </xsl:text><xsl:value-of select="$rhs"/><xsl:text>`</xsl:text><xsl:value-of select="$NL"/>
   </xsl:template>
 

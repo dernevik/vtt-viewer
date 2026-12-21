@@ -45,8 +45,11 @@ Read `VISION.md` first. The goal is a trustworthy, low-friction VTT viewer, not 
 
 ## Git and change boundaries
 
-- Work on the provided branch. Do not reset/rebase/rewrite history, force-push, delete branches, merge to `main`, or publish samples.
-- Do not push commits, open PRs, or trigger deployment without explicit user authorization. Committing locally is acceptable when asked or when the session workflow explicitly calls for it; otherwise leave changes inspectable.
+- Work on the current development branch or create a focused `codex/` branch from `main` for new work. Keep `main` stable.
+- Codex has standing authorization to commit and push meaningful, verified checkpoints to development branches. Run relevant checks and inspect the staged changes before committing. Report what was pushed and any limitations.
+- Pull requests are optional. Skip them by default and open one only when the owner asks.
+- Ask the owner for explicit approval before each merge or direct update to `main`, release tag, release, or deployment. Approval to push a development branch does not cover these actions.
+- Do not reset, rebase, rewrite history, force-push, delete branches, or publish real samples or their outputs.
 - Before destructive replacement of a working path or a significant compatibility-breaking change, explain the impact and preserve a verifiable comparison path.
 - Keep unrelated edits out of focused changes.
 

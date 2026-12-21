@@ -535,6 +535,12 @@
                 <xsl:when test="string-length($sigSrc) &gt; 0">
                     <xsl:value-of select="substring-before(concat($sigSrc,'|'),'|')"/>
                 </xsl:when>
+                <!-- Simple signal paths terminate immediately after the name. -->
+                <xsl:when test="substring-after($raw,'|END_OF_OBJECT_DBSignal')='' and contains($raw,'|END_OF_OBJECT_DBSignal')">
+                    <xsl:call-template name="after-last">
+                        <xsl:with-param name="s" select="substring-before($raw,'|END_OF_OBJECT_DBSignal')"/>
+                    </xsl:call-template>
+                </xsl:when>
                 <xsl:otherwise>
                     <xsl:call-template name="after-last">
                         <xsl:with-param name="s" select="$raw"/>
@@ -599,7 +605,7 @@
                 <xsl:value-of select="normalize-space($sig)"/>
             </xsl:when>
             <xsl:when test="normalize-space($sig)!=''">
-                <xsl:text>DBSignal</xsl:text>
+                <xsl:text>DBSignal </xsl:text>
                 <xsl:value-of select="normalize-space($sig)"/>
             </xsl:when>
             <xsl:otherwise>
@@ -1615,6 +1621,7 @@
     <!-- Fallback step: uppercase tag; show muted subtitle from title/text/message -->
     <xsl:template match="tt:*" mode="step">
         <li>
+            <xsl:text>Unsupported step: </xsl:text>
             <code>
                 <xsl:value-of select="translate(local-name(), 'abcdefghijklmnopqrstuvwxyz','ABCDEFGHIJKLMNOPQRSTUVWXYZ')"/>
             </code>

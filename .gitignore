@@ -1,5 +1,8 @@
 examples/*.html
 examples/*.md
+examples/*_intermediate.xml
+bin/
+obj/
 
 # Real local VTT input: NEVER commit or publish
 /local-samples/

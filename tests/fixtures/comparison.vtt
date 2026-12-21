@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt:tt xmlns:tt="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt:tf>
+    <tt:title>Outer</tt:title>
+    <tt:tf>
+      <tt:title>Bench</tt:title>
+      <tt:tc>
+        <tt:title>Quiet &amp; &lt;script&gt;</tt:title>
+        <tt:wait><tt:time><tt:value><tt:const>37</tt:const></tt:value><tt:unit>ms</tt:unit></tt:time></tt:wait>
+        <tt:awaitvaluematch>
+          <tt:timeout><tt:value><tt:const>42</tt:const></tt:value><tt:unit>ms</tt:unit></tt:timeout>
+          <tt:compare>
+            <tt:eq>
+              <tt:dbobject>DBSignal_BEGIN_OF_OBJECT|1|Lab|PulseLevel|END_OF_OBJECT_DBSignal</tt:dbobject>
+              <tt:value><tt:const>0</tt:const></tt:value>
+            </tt:eq>
+          </tt:compare>
+        </tt:awaitvaluematch>
+        <tt:future_action/>
+        <tt:wait><tt:time><tt:value><tt:const>2</tt:const></tt:value><tt:unit>min</tt:unit></tt:time></tt:wait>
+      </tt:tc>
+    </tt:tf>
+  </tt:tf>
+</tt:tt>

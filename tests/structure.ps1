@@ -1,0 +1,55 @@
+# Build the viewer first with dotnet build viewer -c Release
+$ErrorActionPreference = 'Stop'
+$cli = Join-Path $PSScriptRoot '..\viewer\bin\Release\net9.0\Viewer.dll'
+$fixture = Join-Path $PSScriptRoot 'fixtures\structure.vtt'
+$work = [IO.Directory]::CreateTempSubdirectory('viewer-')
+$out = Join-Path $work.FullName 'review.html'
+$inputFile = Join-Path $work.FullName 'sample.vtt'
+function Assert-Review([bool]$ok, [string]$message) {
+    if (-not $ok) { throw $message }
+}
+function Read-Review([string]$file) {
+    dotnet $cli render $file $out | Out-Host
+    Assert-Review ($LASTEXITCODE -eq 0) 'Render failed'
+    [IO.File]::ReadAllText($out)
+}
+try {
+    $html = Read-Review $fixture
+    Assert-Review ($html -ceq (Read-Review $fixture)) 'Output was not deterministic'
+    [xml]$doc = $html
+    $tags = $doc.SelectNodes('//details') | ForEach-Object { $_.GetAttribute('data-tag') }
+    $expected = 'ttroot tt tc tg tf preparation wait tc if compare for loopvar future_step elseif while break else foreach ttfunction tf ts tc wait tttestcase tc completion {urn:other}unknown ttlib tc_definitions tc_definition function_definitions function_definition ts_definitions ts_definition'
+    Assert-Review (($tags -join ' ') -ceq $expected) 'Missing or reordered entries'
+    $cases = $doc.SelectNodes('//details[@data-tag="tc"]/summary')
+    Assert-Review (($cases.InnerText -join '|') -match 'Standalone.*Before.*Child.*After') 'Case order'
+    Assert-Review ($doc.SelectNodes('//script').Count -eq 0) 'Executable markup'
+    Assert-Review ($doc.SelectSingleNode('//details[@data-tag="future_step"]/pre').InnerText.Contains('&lt;script&gt;')) 'Missing source'
+    foreach ($pattern in @(
+        '//details[@data-tag="tf" and @data-status="Inactive"]/summary/span[text()="Inactive"]',
+        '//details[@data-tag="ts"]/details[@data-tag="tc" and @data-status="Inherited"]/summary/span[text()="Inactive parent"]',
+        '//details[@data-tag="tc" and @data-status="Inherited"]/details[@data-tag="wait" and @data-status="Inactive"]',
+        '//details[@data-tag="tc" and @data-status="Normal"]/summary[contains(., "After")]',
+        '//details[@data-tag="function_definition" and @data-status="Unknown"]/summary[contains(., "Later")]',
+        '//details[@data-tag="future_step"]/summary/span[text()="Unsupported"]',
+        '//details[@data-tag="tttestcase"]/summary[contains(., "unresolved call")]',
+        '//details[@data-tag="preparation"]/details/summary[contains(., "4 s")]'
+    )) { Assert-Review ($null -ne $doc.SelectSingleNode($pattern)) $pattern }
+
+    $ns = 'http://www.vector-informatik.de/ITE/TestTable/1.0'
+    [IO.File]::WriteAllText($inputFile, "<tt xmlns='$ns'/>")
+    $empty = Read-Review $inputFile
+    Assert-Review ($empty.Contains('No reviewable entries')) 'Unexplained empty report'
+    foreach ($invalid in @('<tt/>', '<broken', "<!DOCTYPE tt><tt xmlns='$ns'/>", ("<tt xmlns='$ns'>" + '<x>'*130 + '</x>'*130 + '</tt>'))) {
+        [IO.File]::WriteAllText($inputFile, $invalid)
+        dotnet $cli render $inputFile $out 2>$null
+        Assert-Review ($LASTEXITCODE -eq 1) 'Expected rejection'
+        Assert-Review ([IO.File]::ReadAllText($out) -ceq $empty) 'Damaged prior report'
+    }
+    dotnet $cli validate $work 2>$null | Out-Null
+    Assert-Review ($LASTEXITCODE -eq 1) 'Batch ignored invalid input'
+    dotnet $cli validate (Join-Path $PSScriptRoot 'fixtures')
+    Assert-Review ($LASTEXITCODE -eq 0) 'Fixture batch failed'
+    Write-Host 'Structural checks passed'
+} finally {
+    $work.Delete($true)
+}
