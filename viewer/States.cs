@@ -16,11 +16,25 @@ static partial class Values
         return incomplete;
     }
 
-    static bool AddDuration(XElement? time, List<ValueLine> lines, string? caption)
+    // Only apply defaults documented for the specific command. Missing and malformed differ.
+    enum Timing { Explicit, Milliseconds, Await }
+
+    static bool AddDuration(XElement? time, List<ValueLine> lines, string? caption,
+                            Timing timing = Timing.Explicit)
     {
         var unit = Field(time, "unit");
-        lines.Add(new(LineKind.Duration, null, Read(One(time, "value")), unit ?? "unit unspecified", caption));
-        return time == null || !Only(time, "value", "unit") || unit == null;
+        var source = One(time, "value");
+        var value = Read(source);
+        bool defaultMs = timing != Timing.Explicit && time != null && !value.Unknown &&
+                         !time.Elements(Ns+"unit").Any();
+        bool invalidUnit = !defaultMs && unit is not ("ms" or "s" or "us" or "µs" or "μs");
+        if (defaultMs) unit = "ms (default)";
+        if (timing == Timing.Await && !invalidUnit && !value.Unknown &&
+            Field(source, "const") is string literal &&
+            System.Text.RegularExpressions.Regex.IsMatch(literal, @"^0+(\.0+)?$"))
+            value = value with { Note = "no time limit" };
+        lines.Add(new(LineKind.Duration, null, value, unit ?? "unit unspecified", caption));
+        return time == null || !Only(time, "value", "unit") || invalidUnit;
     }
 
     static string? ComparisonSymbol(string tag) => tag switch {
@@ -82,22 +96,32 @@ static partial class Values
         if (op.Elements().ToArray() is not [var range]) return Invalid();
         var fields = range.Elements().Select(e => e.Name).ToArray();
         if (range.Name == Ns+"fromto" && fields.SequenceEqual([Ns+"from", Ns+"to"]))
-            return Combine("in range", range.Elements().Select(e => Read(e)), ["from", "to"]);
+            return Combine("in inclusive range", range.Elements().Select(e => Read(e)), ["from", "to"]);
         if (range.Name != Ns+"based") return Invalid();
         bool relative = fields.SequenceEqual([Ns+"base", Ns+"down_tolerance_rel", Ns+"up_tolerance_rel"]);
         if (!relative && !fields.SequenceEqual([Ns+"base", Ns+"down_tolerance", Ns+"up_tolerance"]))
             return Invalid();
-        return Combine(relative ? "relative tolerance" : "absolute tolerance",
+        return Combine(relative ? "inclusive relative tolerance (fractions)" : "inclusive absolute tolerance",
             range.Elements().Select(e => Read(e)), ["base", "down", "up"]);
     }
 
     static ValueSummary State(XElement e, string tag)
     {
         var label = tag switch {
-            "statechange" => "State change", "statecheck" => "State check", _ => "Await value match"
+            "statechange" => "State change", "statecheck" => "Check", _ => "Await value match"
         };
         List<ValueLine> lines = [];
         bool incomplete = false;
+        string? review = null;
+        if (tag == "awaitvaluematch")
+        {
+            if (One(e, "timeout") == null)
+                review = "Await Value Match requires exactly one timeout.";
+            if (e.Elements(Ns+"compare").Skip(1).Any() && !e.Elements(Ns+"joincondition").Any())
+                label += " · all conditions at once (default)";
+            incomplete |= e.Elements(Ns+"joincondition").Skip(1).Any() ||
+                          e.Elements(Ns+"await_nextupdate").Skip(1).Any();
+        }
         foreach (var part in e.Elements())
         {
             if (part.Name.Namespace != Ns) { incomplete = true; continue; }
@@ -108,7 +132,8 @@ static partial class Values
                     incomplete |= AddInputs(part, lines);
                     break;
                 case "wait" or "resettime" when tag == "statechange":
-                    incomplete |= AddDuration(part, lines, part.Name.LocalName == "wait" ? "Wait" : "Reset time");
+                    incomplete |= AddDuration(part, lines, part.Name.LocalName == "wait" ? "Wait" :
+                        "After evaluation, restore previous inputs and wait", Timing.Milliseconds);
                     break;
                 case "expected" when tag != "awaitvaluematch":
                     incomplete |= !Only(part, "compare") || !part.HasElements;
@@ -116,7 +141,7 @@ static partial class Values
                         lines.Add(Comparison(compare) with { Caption = "Expect" });
                     break;
                 case "timeout" when tag == "awaitvaluematch":
-                    incomplete |= AddDuration(part, lines, "Timeout");
+                    incomplete |= AddDuration(part, lines, "Timeout", Timing.Await);
                     break;
                 case "compare" when tag == "awaitvaluematch":
                     lines.Add(Comparison(part) with { Caption = "Match" });
@@ -124,15 +149,30 @@ static partial class Values
                 case "joincondition" or "await_nextupdate" when tag == "awaitvaluematch":
                     bool join = part.Name.LocalName == "joincondition";
                     var option = join ? Field(part, "enum") ?? Field(e, "joincondition") : Field(part, "bool");
-                    incomplete |= !Only(part, join ? "enum" : "bool");
+                    var normalized = option?.ToLowerInvariant();
+                    incomplete |= !Only(part, join ? "enum" : "bool") || (join
+                        ? normalized is not ("all" or "any" or "and" or "or")
+                        : normalized is not ("true" or "false" or "1" or "0"));
+                    if (!join && normalized is ("true" or "1") && review == null && OnlySysVars(e))
+                        review = "Waiting for signal updates has no effect on SysVars.";
                     lines.Add(new(LineKind.Option, null, option == null ? Operand.Missing("Unknown option") :
-                        new Operand(option), Caption: join ? "Join" : "Await next update"));
+                        new Operand(option), Caption: join ? "Join" : "Wait for signal updates (bus only)"));
                     break;
                 default: incomplete = true; break;
             }
         }
         incomplete |= !lines.Any(l => l.Kind == LineKind.Comparison) || lines.Any(l => l.Incomplete);
         if (tag == "statechange") incomplete |= !lines.Any(l => l.Kind == LineKind.Assignment);
-        return new(label, lines, incomplete);
+        return new(label, lines, incomplete, Review: review);
+    }
+
+    static bool OnlySysVars(XElement command)
+    {
+        var comparisons = command.Elements(Ns+"compare").ToList();
+        return comparisons.Count > 0 &&
+            !comparisons.Descendants(Ns+"dbobject").Any(o => o.Value.TrimStart().StartsWith("DBSignal_BEGIN_OF_OBJECT|", StringComparison.Ordinal)) &&
+            comparisons.All(c =>
+            (Field(c, "dbobject") ?? Field(One(c, "value"), "dbobject"))
+                ?.StartsWith("SysVar_BEGIN_OF_OBJECT|", StringComparison.Ordinal) == true);
     }
 }

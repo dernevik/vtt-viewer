@@ -1,0 +1,53 @@
+<tt xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tf>
+    <title>Bench timing</title>
+    <tc>
+      <title>Temporary drive</title>
+      <breakonfail>true</breakonfail>
+      <statechange>
+        <in><assignment>
+          <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Rig|Relay|END_OF_OBJECT_SysVar</dbobject></sink>
+          <source><const>1</const></source>
+        </assignment></in>
+        <wait><value><const>15</const></value></wait>
+        <expected><compare><value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Rig|Sense|END_OF_OBJECT_SysVar</dbobject></value><gt><const>4</const></gt></compare></expected>
+        <resettime><value><const>0</const></value></resettime>
+      </statechange>
+      <awaitvaluematch>
+        <timeout><value><const>0.00</const></value></timeout>
+        <await_nextupdate><bool>true</bool></await_nextupdate>
+        <compare><dbobject>SysVar_BEGIN_OF_OBJECT|1|Rig|Sense|END_OF_OBJECT_SysVar</dbobject><lt><const>1</const></lt></compare>
+        <compare><dbobject>SysVar_BEGIN_OF_OBJECT|1|Rig|Current|END_OF_OBJECT_SysVar</dbobject><lt><const>2</const></lt></compare>
+      </awaitvaluematch>
+      <completion><wait><time><value><const>0</const></value></time></wait></completion>
+    </tc>
+    <tc>
+      <title>Bus feedback</title>
+      <breakonfail>false</breakonfail>
+      <awaitsignalsavailable>
+        <timeout><value><const>0</const></value><unit>s</unit></timeout>
+        <signal>DBSignal_BEGIN_OF_OBJECT|1|TestBus|Feedback|END_OF_OBJECT_DBSignal</signal>
+      </awaitsignalsavailable>
+      <awaitvaluematch>
+        <timeout><value><const>32</const></value></timeout>
+        <joincondition><enum>any</enum></joincondition>
+        <await_nextupdate><bool>true</bool></await_nextupdate>
+        <compare><dbobject>DBSignal_BEGIN_OF_OBJECT|1|TestBus|Feedback|END_OF_OBJECT_DBSignal</dbobject><eq><const>1</const></eq></compare>
+        <compare><dbobject>SysVar_BEGIN_OF_OBJECT|1|Rig|Sense|END_OF_OBJECT_SysVar</dbobject><gt><const>4</const></gt></compare>
+      </awaitvaluematch>
+    </tc>
+    <tc>
+      <title>Deliberately incomplete settings</title>
+      <breakonfail>unrecognized</breakonfail>
+      <occurrence_count>
+        <objects><pdu><dbobject>Pdu_BEGIN_OF_OBJECT|5|TestBus|Heartbeat|END_OF_OBJECT_Pdu</dbobject></pdu></objects>
+        <mincount><const>2</const></mincount>
+      </occurrence_count>
+      <awaitvaluematch>
+        <compare><dbobject>DBSignal_BEGIN_OF_OBJECT|1|TestBus|Feedback|END_OF_OBJECT_DBSignal</dbobject><eq><const>0</const></eq></compare>
+      </awaitvaluematch>
+      <wait><time><value><const>1</const></value><unit/></time></wait>
+      <wait><time><value><const>2</const></value><unit>ms</unit><unit>s</unit></time></wait>
+    </tc>
+  </tf>
+</tt>

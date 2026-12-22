@@ -110,6 +110,7 @@ static class Validation
     {
         int ok = 0, failed = 0, fixtures = 0, cases = 0, inactive = 0, inherited = 0;
         var unknown = new Dictionary<string,int>();
+        var reviews = new Dictionary<string,int>();
         int assignments = 0, incomplete = 0, declarations = 0, sourceAssignments = 0;
         int external = 0, incompleteExternal = 0;
         int references = 0, candidates = 0, externalCases = 0, incompleteCases = 0;
@@ -127,6 +128,7 @@ static class Validation
                     if (item.Status == Status.Inactive) inactive++;
                     if (item.Status == Status.Inherited) inherited++;
                     if (item.Unsupported) unknown[item.Tag] = unknown.GetValueOrDefault(item.Tag) + 1;
+                    if (item.Values?.Review is string reason) reviews[reason] = reviews.GetValueOrDefault(reason) + 1;
                     if (item.Tag == "ttfunction")
                     {
                         functions++;
@@ -170,6 +172,8 @@ static class Validation
         Console.WriteLine($"Table functions {functions}, local candidates {localFunctions}, exported candidates {sharedFunctions}.");
         Console.WriteLine($"Case references and lists {references}, local candidates {candidates}, exported candidates {sharedCases}. External cases and lists {externalCases}, incomplete {incompleteCases}.");
         Console.WriteLine($"External functions {external}, incomplete {incompleteExternal}. Targets unverified.");
+        Console.WriteLine($"Command settings for review: {reviews.Values.Sum()}");
+        foreach (var pair in reviews) Console.WriteLine($"{pair.Key} {pair.Value}");
         Console.WriteLine($"Incomplete or unsupported entries: {unknown.Values.Sum()}");
         foreach (var pair in unknown.OrderByDescending(p => p.Value)) Console.WriteLine($"{pair.Key} {pair.Value}");
         return failed > 0 || ok == 0 ? 1 : 0;

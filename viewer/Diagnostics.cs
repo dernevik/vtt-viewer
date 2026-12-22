@@ -61,7 +61,7 @@ static partial class Values
                 case "timeout" or "p2" or "p2ext":
                     incomplete |= AddDuration(child, lines, tag switch {
                         "timeout" => "Timeout", "p2" => "P2", _ => "P2 extended"
-                    });
+                    }, Timing.Milliseconds);
                     break;
                 case "diagrequest" or "diagresponse":
                     bool request = tag == "diagrequest";
@@ -91,6 +91,8 @@ static partial class Values
                     break;
             }
         }
-        return new("Diagnostic service", lines, incomplete || lines.Any(l => l.Incomplete));
+        var label = e.Element(Ns+"timeout") == null
+            ? "Diagnostic service · response timeout 60000 ms (default)" : "Diagnostic service";
+        return new(label, lines, incomplete || lines.Any(l => l.Incomplete));
     }
 }

@@ -17,7 +17,7 @@ record ValueLine(LineKind Kind, Operand? Target, Operand Value, string? Unit = n
 }
 
 record ValueSummary(string Label, List<ValueLine> Lines, bool Incomplete, bool External = false,
-                    XElement? Definition = null, string? ExportFile = null);
+                    XElement? Definition = null, string? ExportFile = null, string? Review = null);
 
 static partial class Values
 {
@@ -37,9 +37,13 @@ static partial class Values
         {
             if ((owner.Name == Ns+"for" || owner.Name == Ns+"foreach") && Field(owner, "loopvar") == name)
                 return new("$"+name, "loop variable");
-            var definitions = owner.Elements(Ns+"variables").Elements(Ns+"variable_definition")
-                .Concat(owner.Elements(Ns+"parameters").Elements(Ns+"parameter_definition"))
-                .Where(d => Field(d, "name") == name).Take(2).ToArray();
+            // A later local declaration cannot hide an outer binding yet.
+            var locals = owner.Elements(Ns+"variables").Elements(Ns+"variable_definition")
+                .Where(d => Field(d, "name") == name && XNode.CompareDocumentOrder(d, node) < 0 &&
+                            !node.Ancestors().Contains(d));
+            var parameters = owner.Elements(Ns+"parameters").Elements(Ns+"parameter_definition")
+                .Where(d => Field(d, "name") == name);
+            var definitions = locals.Concat(parameters).Take(2).ToArray();
             if (definitions.Length == 0) continue;
             if (definitions.Length > 1) return new("$"+name, "ambiguous declaration", true);
             var scope = Sections.GetValueOrDefault(owner.Name.LocalName, owner.Name.LocalName);
@@ -143,7 +147,7 @@ static partial class Values
                 partial = field.Unknown;
                 break;
             case "startvalue" or "stopvalue" or "increment":
-                label = tag switch { "startvalue" => "Start", "stopvalue" => "Stop", _ => "Increment" };
+                label = tag switch { "startvalue" => "Start", "stopvalue" => "Stop (inclusive)", _ => "Increment" };
                 lines.Add(new(LineKind.Option, null, Read(e)));
                 partial = false;
                 break;
@@ -198,7 +202,7 @@ static partial class Values
                 label = "Wait";
                 var time = One(e, "time");
                 partial = !Only(e, "title", "active", "time");
-                partial |= AddDuration(time, lines, null);
+                partial |= AddDuration(time, lines, null, Timing.Milliseconds);
                 break;
             case "compare":
                 label = "Condition";

@@ -9,7 +9,8 @@ static class Report
     const int LargeReportEntries = 1000;
     static string Escape(string value) => WebUtility.HtmlEncode(value);
 
-    static bool HasWarning(Item item) => item.Unsupported || item.Status == Status.Unknown;
+    static bool HasWarning(Item item) => item.Unsupported || item.Status == Status.Unknown ||
+        item.Values?.Review != null || item.BreakOnFail == "unknown";
 
     public static string Render(Item root, Selection? selection = null)
     {
@@ -32,8 +33,8 @@ static class Report
             summary::marker{color:#607b94}b{color:#126566;font-size:.88rem;margin-right:.65rem}
             [data-tag="tf"],[data-tag="tc"]{border-left:3px solid #188280;margin:.65rem 0}
             [data-tag="tf"]>summary,[data-tag="tc"]>summary{font-weight:650;background:#e6f3f2}
-            .flag,.warn,.external{font-size:.8rem;font-weight:650;padding:.15rem .45rem;border-radius:4px;margin-right:.6rem}
-            .external{background:#e5effc;color:#224e84}
+            .flag,.warn,.external,.setting{font-size:.8rem;font-weight:650;padding:.15rem .45rem;border-radius:4px;margin-right:.6rem}
+            .external,.setting{background:#e5effc;color:#224e84}
             .flag{background:#fbe2e2;color:#8f2334}.warn{background:#fff1d2;color:#81510c}
             pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;padding:1rem;background:#eff3f7}
             .empty{color:#52657a;padding:.4rem}
@@ -73,8 +74,11 @@ static class Report
         html.Append($"<p>{items.Count(i => i.Status == Status.Inactive)} explicitly inactive · {warnings.Count} entries with warnings</p>");
         var external = items.Count(i => i.Values?.External == true);
         if (external > 0) html.Append($"<p>{external} external calls · CAPL and .NET targets are unverified. No external code is loaded.</p>");
-        html.Append("<p>Source order only. Declarations show initial values. Calls and conditions are not evaluated. Expand an operation to inspect its XML.</p>");
-        html.Append("<p>Titles and names label sections. Other metadata such as IDs, attributes, trace links and failure settings is omitted.</p></header>");
+        html.Append("<p>Source order only. Defaults and review notes follow vTESTstudio 11. Declarations show initial values. Calls and conditions are not evaluated. Expand an operation to inspect its XML.</p>");
+        html.Append("<p>Explicit Break on Fail settings are shown. Other metadata such as attributes and trace links is omitted.</p>");
+        if (items.Any(i => i.Values?.Review != null))
+            html.Append("<p>Review flags highlight command settings to check against vTESTstudio 11.</p>");
+        html.Append("</header>");
         if (warnings.Count > 0)
             html.Append("<input type=\"checkbox\" id=\"warnings\"/> <label for=\"warnings\">Show only warnings and their parents</label>");
         html.Append("<nav aria-label=\"Report navigation\">");
@@ -122,12 +126,19 @@ static class Report
             _ => ""
         };
         if (flag.Length > 0) html.Append($"<span class=\"flag\">{flag}</span>");
+        if (item.BreakOnFail is string setting)
+        {
+            var style = setting == "unknown" ? "warn" : "setting";
+            html.Append($"<span class=\"{style}\">Break on Fail {setting}</span>");
+        }
         if (item.Values?.External == true) html.Append("<span class=\"external\">External</span>");
         if (item.Unsupported) html.Append(item.Values == null ? "<span class=\"warn\">Unsupported</span>" :
             "<span class=\"warn\">Incomplete</span>");
         var repeatName = (Table.IsCase(item.Tag) && item.Tag != "tc" || item.Tag == "tttestsequence")
             && item.Title == item.Source.Element(Table.Ns+"name")?.Value.Trim();
         html.Append($"<b>{Escape(item.Label)}</b> {Escape(repeatName ? "" : item.Title)}");
+        if (item.Values?.Review is string reason)
+            html.Append($" <span class=\"warn\">Review · {Escape(reason)}</span>");
         if (item.Values != null)
             foreach (var line in item.Values.Lines)
             {

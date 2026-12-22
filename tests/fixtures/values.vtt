@@ -51,5 +51,15 @@
       </variables>
       <wait><time><value><variable>duplicate</variable></value><unit>ms</unit></time></wait>
     </tc>
+    <tc>
+      <title>Visibility starts at declaration</title>
+      <wait><time><value><variable>delay</variable></value><unit>ms</unit></time></wait>
+      <wait><time><value><variable>later</variable></value><unit>ms</unit></time></wait>
+      <variables>
+        <variable_definition><name>delay</name><type>int</type><source><const>5</const></source></variable_definition>
+        <variable_definition><name>later</name><type>int</type><source><variable>delay</variable></source></variable_definition>
+      </variables>
+      <wait><time><value><variable>delay</variable></value><unit>ms</unit></time></wait>
+    </tc>
   </tf>
 </tt>

@@ -6,7 +6,7 @@ namespace Viewer;
 enum Status { Normal, Inactive, Inherited, Unknown }
 
 record Item(string Tag, string Label, string Title, Status Status,
-            XElement Source, List<Item> Children, bool Unsupported, ValueSummary? Values)
+            XElement Source, List<Item> Children, bool Unsupported, ValueSummary? Values, string? BreakOnFail)
 {
     public IEnumerable<Item> Walk() => Children.SelectMany(c => c.Walk()).Prepend(this);
 }
@@ -97,6 +97,11 @@ static class Table
                 unsupported = true;
             }
         }
-        return new(tag, label!, title, status, e, children, unsupported, values);
+        string? breakOnFail = null;
+        if (section && e.Element(Ns+"breakonfail") != null)
+            breakOnFail = Values.Field(e, "breakonfail")?.ToLowerInvariant() switch {
+                "true" or "1" => "on", "false" or "0" => "off", _ => "unknown"
+            };
+        return new(tag, label!, title, status, e, children, unsupported, values, breakOnFail);
     }
 }

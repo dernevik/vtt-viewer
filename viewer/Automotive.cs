@@ -46,10 +46,13 @@ static partial class Values
     static ValueSummary Automotive(XElement e, string tag)
     {
         var label = tag switch {
-            "faultmem_dtcs" => "Fault memory", "awaitsignalsavailable" => "Await signals",
-            "isalive" => "Check node activity", "occurrence_count" => "Occurrence count",
-            "check_deactivation" => "Deactivate check", _ => "No value change"
+            "faultmem_dtcs" => "Fault memory", "awaitsignalsavailable" => "Await signals available · since measurement start",
+            "isalive" => "Background check · node active", "occurrence_count" => "Background check · total occurrence count",
+            "check_deactivation" => "Deactivate check", _ => "Background check · no value change"
         };
+        string? review = null;
+        if (tag == "occurrence_count" && e.Element(Ns+"mincount") != null && One(e, "timeout") == null)
+            review = "A minimum occurrence count requires a timeout.";
         bool incomplete = tag switch {
             "faultmem_dtcs" => One(e, "ecu") == null || !e.Elements(Ns+"dtc_content").Any(),
             "awaitsignalsavailable" => !e.Elements(Ns+"signal").Any() || One(e, "timeout") == null,
@@ -78,7 +81,8 @@ static partial class Values
                     break;
                 case "time" when tag == "isalive":
                 case "timeout" when tag is "occurrence_count" or "awaitsignalsavailable":
-                    incomplete |= AddDuration(part, lines, name == "time" ? "Time" : "Timeout");
+                    incomplete |= AddDuration(part, lines, name == "time" ? "Time" : "Timeout",
+                        tag == "awaitsignalsavailable" ? Timing.Await : Timing.Explicit);
                     break;
                 case "mincount" or "maxcount" when tag == "occurrence_count":
                     Add(name == "mincount" ? "Minimum" : "Maximum", Read(part));
@@ -120,17 +124,19 @@ static partial class Values
                 case "dtc_content" when tag == "faultmem_dtcs":
                     var dtc = One(part, "dtc");
                     var occurrence = One(part, "occurrence");
-                    var mode = Field(occurrence, "enum");
+                    var mode = part.Element(Ns+"occurrence") == null ? "mandatory (default)" : Field(occurrence, "enum");
                     var code = Read(One(dtc, "dtcraw"));
-                    incomplete |= mode == null || !Only(part, "occurrence", "dtc") ||
-                        dtc == null || !Only(dtc, "dtcraw") || occurrence == null || !Only(occurrence, "enum");
-                    Add("DTC · " + (mode ?? "occurrence unspecified"), code);
+                    incomplete |= (occurrence != null && mode?.ToLowerInvariant() is not
+                        ("mandatory" or "optional" or "xor" or "notallowed" or "not allowed")) ||
+                        mode == null || !Only(part, "occurrence", "dtc") ||
+                        dtc == null || !Only(dtc, "dtcraw") || occurrence != null && !Only(occurrence, "enum");
+                    Add("DTC · " + (mode ?? "invalid occurrence"), code);
                     break;
                 default:
                     Add(name, Operand.Missing("Unsupported field"));
                     break;
             }
         }
-        return new(label, lines, incomplete || lines.Any(l => l.Incomplete));
+        return new(label, lines, incomplete || lines.Any(l => l.Incomplete), Review: review);
     }
 }

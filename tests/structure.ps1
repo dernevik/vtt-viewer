@@ -63,9 +63,12 @@ try {
     Assert-Review ($values.SelectNodes('//details[@data-tag="set"]/summary/span[@class="warn"]').Count -eq 1) 'SET uncertainty'
     $durations = $values.SelectNodes('//span[@data-kind="Duration"]')
     Assert-Review ($durations[0].InnerText -ceq '$delay ms (declared in Test case)') 'Local variable shadowing'
-    Assert-Review ($durations[1].InnerText -ceq '0.010 unit unspecified') 'Invented unit or changed precision'
+    Assert-Review ($durations[1].InnerText -ceq '0.010 ms (default)') 'Wait default or changed precision'
     Assert-Review ($durations[2].InnerText -ceq '$delay s (declared in Test table)') 'Outer variable lookup'
     Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
+    Assert-Review ($durations[4].InnerText -ceq '$delay ms (declared in Test table)') 'Premature shadowing'
+    Assert-Review ($durations[5].InnerText -ceq '$later ms (unresolved variable)') 'Forward reference silently resolved'
+    Assert-Review ($durations[6].InnerText -ceq '$delay ms (declared in Test case)') 'Local declaration not visible'
     Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
 
     [xml]$monitor = Read-Review (Join-Path $PSScriptRoot 'fixtures\monitoring.vtt')
@@ -84,8 +87,9 @@ try {
     Assert-Review ($watch[3].InnerText.Contains('pulse-count') -and $watch[4].InnerText.Contains('steady')) 'Monitor ID'
     Assert-Review ($watch[5].InnerText -match 'Incomplete.*unspecified') 'Missing deactivation ID'
     $fault = $monitor.SelectNodes('//details[@data-tag="faultmem_dtcs"]/summary')
-    Assert-Review ($fault[0].InnerText -match 'Target Simulator.*test failed true.*pending false.*Present 001AB2.*Absent 003CD4') 'Fault status or code order'
-    Assert-Review ($fault[1].InnerText -match 'Incomplete.*occurrence unspecified.*007ABC') 'Unspecified occurrence'
+    Assert-Review ($fault[0].InnerText -match 'Target Simulator.*test failed true.*pending false.*Mandatory 001AB2.*NotAllowed 003CD4') 'Fault status or code order'
+    Assert-Review ($fault[1].InnerText -match 'mandatory \(default\) 007ABC') 'Default occurrence'
+    Assert-Review ($fault[2].InnerText -match 'Incomplete.*invalid occurrence.*009AAA') 'Malformed occurrence received default'
     $library = Join-Path $PSScriptRoot 'fixtures\library'
     $caller = Join-Path $library 'caller.vtt'
     [xml]$alone = Read-Review $caller
@@ -135,6 +139,7 @@ try {
     Assert-Review ($fields[9] -ceq 'Response physical Mode == Ready (value table)') 'Diagnostic value table'
     Assert-Review ($fields[10] -ceq 'Copy response $reading (declared in Test case) ← Value') 'Diagnostic copy direction'
     Assert-Review ($services[1].InnerText.Contains('Response No fields specified')) 'Empty response'
+    Assert-Review ($services[1].InnerText.Contains('response timeout 60000 ms (default)') -and !$services[0].InnerText.Contains('default')) 'Diagnostic timeout default'
     Assert-Review ($services[2].InnerText -match 'Incomplete.*unrecognized diagnostic path.*Unsupported future') 'Unsupported diagnostic'
     Assert-Review ($messages.SelectSingleNode('//details[@data-tag="comment"]/summary').InnerText.Contains('Keep <limits> & readings separate')) 'Comment'
     $reports = $messages.SelectNodes('//details[@data-tag="report"]/summary')
@@ -165,9 +170,9 @@ try {
     $comparisons = $operations.SelectNodes('//span[@data-kind="Comparison"]').InnerText
     Assert-Review (($comparisons[0..3] -join '|') -ceq 'Expect Signal Lab::Dial >= -2.50|Expect Signal Lab::Dial < 0|Expect 2 ? Unsupported future_operator|Match Signal Lab::Dial != 4') 'Comparison order or operator'
     $compound = @(
-        'Expect 4 in range from limit < 3 ? 0 : 1 (expression · not evaluated) · to 7.50',
-        'Expect 12 absolute tolerance base 10 · down 0 · up 2',
-        'Expect 15 relative tolerance base 16 · down 0.10 · up 0.25',
+        'Expect 4 in inclusive range from limit < 3 ? 0 : 1 (expression · not evaluated) · to 7.50',
+        'Expect 12 inclusive absolute tolerance base 10 · down 0 · up 2',
+        'Expect 15 inclusive relative tolerance (fractions) base 16 · down 0.10 · up 0.25',
         'Expect 0 one of 0 · Idle & ready (value table)',
         'Expect 2 ? Unsupported range layout',
         'Expect 2 one of $missing (unresolved variable)'
@@ -175,7 +180,23 @@ try {
     Assert-Review (($comparisons[4..9] -join '|') -ceq ($compound -join '|')) 'Compound comparison fallback or precision'
     Assert-Review ($operations.SelectNodes('//span[@data-kind="Comparison"]/span[@class="issue"]').Count -eq 3) 'Lost comparison warnings'
     $options = $operations.SelectNodes('//span[@data-kind="Option"]').InnerText
-    Assert-Review (($options -join '|') -ceq 'Join AND|Await next update true') 'Await options'
+    Assert-Review (($options -join '|') -ceq 'Join AND|Wait for signal updates (bus only) true') 'Await options'
+    [xml]$semantics = Read-Review (Join-Path $PSScriptRoot 'fixtures\semantics.vtt')
+    $breakFlags = $semantics.SelectNodes('//details[@data-tag="tc"]/summary/span').InnerText
+    Assert-Review (($breakFlags -join '|') -ceq 'Break on Fail on|Break on Fail off|Break on Fail unknown') 'Break on Fail flags'
+    $change = $semantics.SelectSingleNode('//details[@data-tag="statechange"]/summary')
+    Assert-Review ($change.InnerText -match 'Wait 15 ms \(default\).*Expect .* > 4.*restore previous inputs and wait 0 ms \(default\)') 'Reset follows evaluation'
+    $awaits = $semantics.SelectNodes('//details[@data-tag="awaitvaluematch"]/summary')
+    Assert-Review ($awaits[0].InnerText -match 'all conditions at once.*no effect on SysVars.*0.00 ms \(default\) \(no time limit\)') 'Await defaults and ineffective update'
+    Assert-Review ($awaits[1].InnerText -match '32 ms \(default\).*Join any' -and !$awaits[1].SelectSingleNode('span[@class="warn"]')) 'Mixed signal update or explicit join'
+    Assert-Review ($awaits[2].InnerText.Contains('requires exactly one timeout')) 'Missing mandatory timeout'
+    $available = $semantics.SelectSingleNode('//details[@data-tag="awaitsignalsavailable"]/summary')
+    Assert-Review ($available.InnerText -match 'since measurement start.*0 s \(no time limit\)') 'Signal availability semantics'
+    $waits = $semantics.SelectNodes('//details[@data-tag="wait"]/summary')
+    Assert-Review ($waits[0].SelectSingleNode('span').InnerText -ceq '0 ms (default)') 'Fixed zero wait is finite'
+    Assert-Review ($waits[1].InnerText.Contains('Incomplete') -and $waits[2].InnerText.Contains('Incomplete')) 'Malformed units received defaults'
+    Assert-Review ($semantics.SelectNodes('//details[@data-tag="occurrence_count" and @class="warning-path"]/summary[contains(., "minimum occurrence count requires a timeout")]').Count -eq 1) 'Minimum without timeout'
+    Assert-Review ($semantics.SelectNodes('//main//details[@data-tag="tc" and @class="warning-path"]').Count -eq 2) 'Review warning ancestors'
     [xml]$demo = Read-Review (Join-Path $PSScriptRoot '..\examples\demo_generic_automotive.vtt')
     $transition = $demo.SelectNodes('(//details[@data-tag="statechange"])[1]/summary/span[@data-kind]')
     Assert-Review (($transition.InnerText -join '|') -ceq 'SysVar Bench::Supply::Setpoint_V ← 13.5|Wait 350 ms|Expect SysVar Bench::Supply::Measured_V >= 13.2|Expect SysVar Bench::Supply::Measured_V <= 13.8') 'Supply stabilization order'
@@ -195,9 +216,9 @@ try {
         Assert-Review ($cleanup.InnerText -ceq "SysVar $($restore[$i])") "Missing HIL case restoration $i"
     }
     $feedback = $hilCases[3].SelectNodes('details[@data-tag="awaitvaluematch"]/summary/span[@data-kind]')
-    Assert-Review (($feedback.InnerText -join '|') -ceq 'Timeout 500 ms|Await next update true|Match Signal BodyCAN::LightingResponse::StatusValid == 1') 'Updated DUT bus signal'
+    Assert-Review (($feedback.InnerText -join '|') -ceq 'Timeout 500 ms|Wait for signal updates (bus only) true|Match Signal BodyCAN::LightingResponse::StatusValid == 1') 'Updated DUT bus signal'
     Assert-Review ($hilCases[3].SelectNodes('details[@data-tag="preparation"]/details[@data-tag="awaitsignalsavailable"]').Count -eq 1) 'Check signal availability in preparation'
-    $ineffective = $demo.SelectNodes('//details[@data-tag="awaitvaluematch"]/summary[contains(., "Match SysVar") and contains(., "Await next update true")]')
+    $ineffective = $demo.SelectNodes('//details[@data-tag="awaitvaluematch"]/summary[contains(., "Match SysVar") and contains(., "Wait for signal updates (bus only) true")]')
     Assert-Review ($ineffective.Count -eq 0) 'Demo relies on signal updates for a SysVar'
     $shutdown = $hil.SelectNodes('details[@data-tag="completion"]//span[@data-kind="Assignment"]')
     Assert-Review (($shutdown.InnerText -join '|') -ceq 'SysVar Bench::DigitalOut::Ignition ← 0|SysVar Bench::Supply::Setpoint_V ← 0') 'HIL fixture shutdown'

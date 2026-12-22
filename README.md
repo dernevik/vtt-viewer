@@ -37,9 +37,12 @@ SET operations and state change inputs list assignments in order. The arrow poin
 
 State changes show inputs, delays and expected comparisons in source order. State checks and value matches include ranges, tolerances and alternative values. Expressions appear as unevaluated text. Function calls list typed arguments. Table functions can match a definition in the same file. The **External** badge identifies unverified CAPL and .NET calls. A separate **Incomplete** warning indicates missing or unsupported information. See [design and limits](documentation/DESIGN.md).
 
-For examples of incomplete operands, variable scope and function lookup, render the synthetic cases with the same build.
+The viewer labels documented defaults and shows explicit Break on Fail settings. **Review** flags command settings such as a minimum occurrence count without a timeout. These are separate from incomplete interpretations and execution verdicts. See [command rules and Vector references](documentation/COMMAND_SEMANTICS.md).
+
+For examples of command settings, incomplete operands, variable scope and function lookup, render the synthetic cases with the same build.
 
 ```powershell
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/semantics.vtt local-output/semantics.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt local-output/values.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/calls.vtt local-output/calls.html

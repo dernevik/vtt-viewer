@@ -64,10 +64,11 @@
           <status_test_failed><bool>true</bool></status_test_failed>
           <status_pending><bool>false</bool></status_pending>
         </dtcstatusuds>
-        <dtc_content><occurrence><enum>Present</enum></occurrence><dtc><dtcraw><const>001AB2</const></dtcraw></dtc></dtc_content>
-        <dtc_content><occurrence><enum>Absent</enum></occurrence><dtc><dtcraw><const>003CD4</const></dtcraw></dtc></dtc_content>
+        <dtc_content><occurrence><enum>Mandatory</enum></occurrence><dtc><dtcraw><const>001AB2</const></dtcraw></dtc></dtc_content>
+        <dtc_content><occurrence><enum>NotAllowed</enum></occurrence><dtc><dtcraw><const>003CD4</const></dtcraw></dtc></dtc_content>
       </faultmem_dtcs>
       <faultmem_dtcs><ecu>Simulator</ecu><dtc_content><dtc><dtcraw><const>007ABC</const></dtcraw></dtc></dtc_content></faultmem_dtcs>
+      <faultmem_dtcs><ecu>Simulator</ecu><dtc_content><occurrence/><dtc><dtcraw><const>009AAA</const></dtcraw></dtc></dtc_content></faultmem_dtcs>
     </tc>
   </tf>
 </tt>
