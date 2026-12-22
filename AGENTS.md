@@ -19,6 +19,9 @@ Read `VISION.md` first. The goal is a trustworthy, low-friction VTT viewer, not 
 
 ## Tests and evidence
 
+- Treat VTTs as automated ECU HIL tests. Preserve Vector commands, exact SysVar paths, comparison operators, units and timing. Distinguish a fixed wait from an Await value match timeout. Do not infer a channel's role from its name alone.
+- For synthetic HIL examples, invent concrete bus, PDU and signal names and distinguish bench controls from DUT feedback. Show shared setup and shutdown at fixture level and restore changed inputs in case completion. Never infer or insert cleanup into a rendered report.
+
 - First verify the existing public demo and available commands when possible. The README may contain stale instructions.
 - Write repeatable tests for meaningful behavior: fixture nesting, step order, values and units, unresolved constructs, escaping, and regressions as evidence supports them.
 - Prefer semantic assertions over whitespace-fragile HTML comparisons; use golden outputs selectively and normalize deliberately if needed.

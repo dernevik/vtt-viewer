@@ -12,7 +12,20 @@ dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automot
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/structure.vtt local-output/structure.html
 ```
 
-Open the generated HTML locally. The automotive demo checks brake lamps on pedal press and release, cabin lighting on door opening, and an optional reading lamp under an inactive fixture. All inputs, outputs, IDs and timings are illustrative. This is a synthetic viewer example with no verified vTESTstudio import or execution support.
+Open the generated HTML locally. The automotive demo models a hardware-in-the-loop (HIL) bench testing an ECU, the device under test (DUT). The shared fixture establishes supply voltage, ignition and communication. Each case restores the stimulus it changes. Fixture completion returns the bench to idle.
+
+| Test | HIL stimulus | Expected DUT response |
+|---|---|---|
+| Brake lighting | Digital brake switch input | Stop lamp output rises above 10 V within 200 ms |
+| Cabin lighting | Door status in a periodic CAN PDU | Cabin lamp voltage rises and later falls after fade-out |
+| Undervoltage | Supply reduced from 13.5 V to 9 V | DUT reports undervoltage on CAN and clears it after recovery |
+| Communication | Periodic status request bit | Response signal becomes available and reports valid status |
+
+These are synthetic channels, signal mappings and limits. The demo assumes an idle bench and known initial inputs. Import and execution in vTESTstudio have not been verified.
+
+Vector system variables (SysVars) depend on the HIL configuration. Bus signals can come from an AUTOSAR ECU Extract. In this example, `BodyCAN::AccessInputs::DriverDoorOpen` identifies the bus, PDU and signal. `Bench::DigitalOut` drives inputs to the DUT and `Bench::AnalogIn` measures its outputs. Other benches can use different conventions.
+
+Read **Set**, **State change** and **Await value match** as Vector test commands. In the demo, State change sets the supply and waits 350 ms before checking the readback. The brake test uses Await value match with a 200 ms timeout, so the expected voltage can be reached sooner.
 
 The second example demonstrates nested fixtures, branches, loops, inactive cases and standalone definitions. Expand a warning to inspect the XML. Reports are self-contained and include source content. The output directory is created if needed and a successful render replaces the named HTML file.
 
@@ -59,7 +72,7 @@ To generate a smaller report, append one filter to the render command.
 
 ```powershell
 dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/cabin.html --fixture "Cabin lighting"
-dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/brakes.html --case "Brake lamps follow the pedal"
+dotnet viewer/bin/Release/net9.0/Viewer.dll render examples/demo_generic_automotive.vtt local-output/brakes.html --case "Brake switch drives the stop lamp output"
 ```
 
 Filters match the full displayed title ignoring case and surrounding whitespace. The case filter includes inline cases, references and external cases or lists. All matches appear once in source order. A miss returns an error and leaves existing output intact. Parent headings and activation status remain visible, but parent setup, cleanup and definitions may be omitted. Use the full report to review context. Filtering does not redact sensitive data.
@@ -82,7 +95,7 @@ From the repository root on Windows, use Windows PowerShell 5.1 or PowerShell 7 
 .\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -Direct -NoOpen
 ```
 
-Open `examples/demo_generic_automotive.html` to review the lighting checks. Omit `-NoOpen` to launch the default HTML viewer. Direct XSLT shows the assignments and expected lamp values. It can omit structures, reorder cases and hide activation flags, including the inactive reading lamp fixture.
+Open `examples/demo_generic_automotive.html` to review the legacy rendering. Omit `-NoOpen` to launch the default HTML viewer. Direct XSLT can omit structures, reorder cases and hide activation flags.
 
 ```powershell
 .\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -Direct -Fixture "Exterior lighting" -NoOpen
@@ -93,7 +106,7 @@ Markdown uses the direct stylesheet. It includes raw object paths and may contai
 
 ## Compare the experimental VTTX pipeline
 
-For compatibility, HTML without `-Direct` still extracts `*_intermediate.xml` and renders it. This path skips fixture preparation and marks the demo's state changes and checks as unhandled. Its fixture filter ignores ASCII case. Use `-EmitVttx` alone to stop after extraction.
+For compatibility, HTML without `-Direct` still extracts `*_intermediate.xml` and renders it. This path can skip fixture preparation and leave operations unhandled. Its fixture filter ignores ASCII case. Use `-EmitVttx` alone to stop after extraction.
 
 ```powershell
 .\powershell\Show-Vtt.ps1 .\examples\demo_generic_automotive.vtt -EmitVttx

@@ -178,7 +178,26 @@ try {
     Assert-Review (($options -join '|') -ceq 'Join AND|Await next update true') 'Await options'
     [xml]$demo = Read-Review (Join-Path $PSScriptRoot '..\examples\demo_generic_automotive.vtt')
     $transition = $demo.SelectNodes('(//details[@data-tag="statechange"])[1]/summary/span[@data-kind]')
-    Assert-Review (($transition.InnerText -join '|') -ceq 'SysVar Demo::Vehicle::Lighting::BrakePressed ← 1|Wait 175 ms|Expect SysVar Demo::Vehicle::Lighting::BrakeLampsOn == 1') 'State change order'
+    Assert-Review (($transition.InnerText -join '|') -ceq 'SysVar Bench::Supply::Setpoint_V ← 13.5|Wait 350 ms|Expect SysVar Bench::Supply::Measured_V >= 13.2|Expect SysVar Bench::Supply::Measured_V <= 13.8') 'Supply stabilization order'
+    $hil = $demo.SelectSingleNode('//details[@data-tag="tt"]/details[@data-tag="tf"]')
+    $hilCases = $hil.SelectNodes('details[@data-tag="tf"]/details[@data-tag="tc"]')
+    Assert-Review ($hilCases.Count -eq 4) 'Expected four HIL cases'
+    $brake = $hilCases[0].SelectNodes('details[@data-tag="awaitvaluematch"]/summary/span[@data-kind]')
+    Assert-Review (($brake.InnerText -join '|') -ceq 'Timeout 200 ms|Match SysVar Bench::AnalogIn::StopLamp_V > 10') 'Brake voltage deadline'
+    $restore = @(
+        'Bench::DigitalOut::BrakeSwitch ← 0'
+        'BodyCAN::AccessInputs::DriverDoorOpen ← 0'
+        'Bench::Supply::Setpoint_V ← 13.5'
+        'BodyCAN::LightingRequest::StatusRequested ← 0'
+    )
+    for ($i = 0; $i -lt $hilCases.Count; $i++) {
+        $cleanup = $hilCases[$i].SelectSingleNode('details[@data-tag="completion"]/details[@data-tag="set"]/summary/span[@data-kind="Assignment"]')
+        Assert-Review ($cleanup.InnerText -ceq "SysVar $($restore[$i])") "Missing HIL case restoration $i"
+    }
+    $feedback = $hilCases[3].SelectNodes('details[@data-tag="awaitvaluematch"]/summary/span[@data-kind]')
+    Assert-Review (($feedback.InnerText -join '|') -ceq 'Timeout 500 ms|Await next update true|Match SysVar BodyCAN::LightingResponse::StatusValid == 1') 'Fresh DUT status'
+    $shutdown = $hil.SelectNodes('details[@data-tag="completion"]//span[@data-kind="Assignment"]')
+    Assert-Review (($shutdown.InnerText -join '|') -ceq 'SysVar Bench::DigitalOut::Ignition ← 0|SysVar Bench::Supply::Setpoint_V ← 0') 'HIL fixture shutdown'
     Assert-Review ($demo.SelectNodes('//summary/span[@class="warn"]').Count -eq 0) 'Uninterpreted demo step'
 
     $ns = 'http://www.vector-informatik.de/ITE/TestTable/1.0'

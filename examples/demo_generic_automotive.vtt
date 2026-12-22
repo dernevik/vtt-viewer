@@ -1,144 +1,343 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Synthetic viewer example. All variable paths and IDs are illustrative.
-     Binary inputs and outputs use 0 for off/released/closed and 1 for on/pressed/open. -->
+<!-- Synthetic HIL mapping. Bench channels are named from the rig's perspective.
+     BodyCAN paths use bus, PDU and signal. Binary flags use 1 for asserted.
+     The fixture assumes an idle bench with ignition and supply off. -->
 <ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0" version="10">
   <tt>
     <tf>
-      <title>Exterior lighting</title>
+      <title>Lighting HIL</title>
       <preparation>
-        <title>Start with the pedal released</title>
-        <set>
-          <title>Release the brake pedal</title>
+        <title>Establish nominal supply and DUT communication</title>
+        <statechange>
+          <title>Sample the supply readback after stabilization</title>
           <in>
             <assignment>
-              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|BrakePressed|0|END_OF_OBJECT_SysVar|</dbobject></sink>
-              <source><const>0</const></source>
+              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Setpoint_V|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+              <source><const>13.5</const></source>
             </assignment>
           </in>
-        </set>
-        <wait>
-          <title>Let the lamps settle</title>
-          <time><value><const>350</const></value><unit>ms</unit></time>
-        </wait>
-      </preparation>
-      <tc>
-        <title>Brake lamps follow the pedal</title>
-        <tcid>5f5b2b97-3950-417b-8de0-b09fe28c6b11</tcid>
-        <statecheck>
-          <title>Brake lamps start off</title>
+          <wait><value><const>350</const></value><unit>ms</unit></wait>
           <expected>
             <compare>
-              <value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|BrakeLampsOn|0|END_OF_OBJECT_SysVar|</dbobject></value>
-              <eq><const>0</const></eq>
+              <value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Measured_V|0|END_OF_OBJECT_SysVar|</dbobject></value>
+              <ge><const>13.2</const></ge>
+            </compare>
+            <compare>
+              <value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Measured_V|0|END_OF_OBJECT_SysVar|</dbobject></value>
+              <le><const>13.8</const></le>
             </compare>
           </expected>
-        </statecheck>
-        <statechange>
-          <title>Press the pedal and check that the brake lamps turn on</title>
+        </statechange>
+        <set>
+          <title>Assert the ignition input</title>
           <in>
             <assignment>
-              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|BrakePressed|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|DigitalOut|Ignition|0|END_OF_OBJECT_SysVar|</dbobject></sink>
               <source><const>1</const></source>
             </assignment>
           </in>
-          <wait><value><const>175</const></value><unit>ms</unit></wait>
-          <expected>
-            <compare>
-              <value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|BrakeLampsOn|0|END_OF_OBJECT_SysVar|</dbobject></value>
-              <eq><const>1</const></eq>
-            </compare>
-          </expected>
-        </statechange>
-        <statechange>
-          <title>Release the pedal and check that the brake lamps turn off</title>
-          <in>
-            <assignment>
-              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|BrakePressed|0|END_OF_OBJECT_SysVar|</dbobject></sink>
-              <source><const>0</const></source>
-            </assignment>
-          </in>
-          <wait><value><const>225</const></value><unit>ms</unit></wait>
-          <expected>
-            <compare>
-              <value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|BrakeLampsOn|0|END_OF_OBJECT_SysVar|</dbobject></value>
-              <eq><const>0</const></eq>
-            </compare>
-          </expected>
-        </statechange>
-      </tc>
-    </tf>
-    <tf>
-      <title>Cabin lighting</title>
-      <tc>
-        <title>Opening a door turns on the cabin lamp</title>
-        <tcid>fbff9423-6eb8-47d2-8b53-b8a5042cea15</tcid>
-        <preparation>
-          <title>Start with the door closed and the lamp off</title>
+        </set>
+        <awaitsignalsavailable>
+          <title>DUT power feedback is available on BodyCAN</title>
+          <timeout><value><const>1500</const></value><unit>ms</unit></timeout>
+          <signal>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::PowerFeedback|Undervoltage|END_OF_OBJECT_DBSignal</signal>
+        </awaitsignalsavailable>
+      </preparation>
+      <tf>
+        <title>Exterior lighting</title>
+        <tc>
+          <title>Brake switch drives the stop lamp output</title>
+          <tcid>5f5b2b97-3950-417b-8de0-b09fe28c6b11</tcid>
+          <preparation>
+            <title>Brake switch inactive</title>
+            <set>
+              <title>Drive the switch input low</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|DigitalOut|BrakeSwitch|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>0</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>Stop lamp output below 1 V</title>
+              <timeout><value><const>200</const></value><unit>ms</unit></timeout>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|AnalogIn|StopLamp_V|0|END_OF_OBJECT_SysVar|</dbobject>
+                <lt><const>1</const></lt>
+              </compare>
+            </awaitvaluematch>
+          </preparation>
           <set>
-            <title>Close the door</title>
+            <title>Drive the switch input high</title>
             <in>
               <assignment>
-                <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|DoorOpen|0|END_OF_OBJECT_SysVar|</dbobject></sink>
-                <source><const>0</const></source>
+                <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|DigitalOut|BrakeSwitch|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                <source><const>1</const></source>
               </assignment>
             </in>
           </set>
           <awaitvaluematch>
-            <title>Wait for the cabin lamp to go out</title>
-            <timeout><value><const>12</const></value><unit>s</unit></timeout>
+            <title>Stop lamp output above 10 V</title>
+            <timeout><value><const>200</const></value><unit>ms</unit></timeout>
             <compare>
-              <dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|CabinLampOn|0|END_OF_OBJECT_SysVar|</dbobject>
-              <eq><const>0</const></eq>
+              <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|AnalogIn|StopLamp_V|0|END_OF_OBJECT_SysVar|</dbobject>
+              <gt><const>10</const></gt>
             </compare>
           </awaitvaluematch>
-        </preparation>
-        <set>
-          <title>Open the door</title>
-          <in>
-            <assignment>
-              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|DoorOpen|0|END_OF_OBJECT_SysVar|</dbobject></sink>
-              <source><const>1</const></source>
-            </assignment>
-          </in>
-        </set>
-        <awaitvaluematch>
-          <title>Expect the cabin lamp to turn on within 650 ms</title>
-          <timeout><value><const>650</const></value><unit>ms</unit></timeout>
-          <compare>
-            <dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|CabinLampOn|0|END_OF_OBJECT_SysVar|</dbobject>
-            <eq><const>1</const></eq>
-          </compare>
-        </awaitvaluematch>
-        <completion>
-          <title>Restore the door input</title>
+          <completion>
+            <title>Restore the inactive switch input</title>
+            <set>
+              <title>Drive the switch input low</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|DigitalOut|BrakeSwitch|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>0</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>Stop lamp output returns below 1 V</title>
+              <timeout><value><const>200</const></value><unit>ms</unit></timeout>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|AnalogIn|StopLamp_V|0|END_OF_OBJECT_SysVar|</dbobject>
+                <lt><const>1</const></lt>
+              </compare>
+            </awaitvaluematch>
+          </completion>
+        </tc>
+      </tf>
+      <tf>
+        <title>Cabin lighting</title>
+        <tc>
+          <title>Door status on BodyCAN activates the cabin lamp</title>
+          <tcid>fbff9423-6eb8-47d2-8b53-b8a5042cea15</tcid>
+          <preparation>
+            <title>Door status closed and fade-out complete</title>
+            <set>
+              <title>Transmit door closed in AccessInputs</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|AccessInputs|DriverDoorOpen|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>0</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>Cabin lamp output below 1 V</title>
+              <timeout><value><const>12000</const></value><unit>ms</unit></timeout>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|AnalogIn|CabinLamp_V|0|END_OF_OBJECT_SysVar|</dbobject>
+                <lt><const>1</const></lt>
+              </compare>
+            </awaitvaluematch>
+          </preparation>
           <set>
-            <title>Close the door</title>
+            <title>Transmit door open in AccessInputs</title>
             <in>
               <assignment>
-                <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|DoorOpen|0|END_OF_OBJECT_SysVar|</dbobject></sink>
-                <source><const>0</const></source>
+                <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|AccessInputs|DriverDoorOpen|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                <source><const>1</const></source>
               </assignment>
             </in>
           </set>
-        </completion>
-      </tc>
-      <tf>
-        <title>Optional reading lamp</title>
-        <active>false</active>
-        <tc>
-          <title>Reading lamp starts off</title>
-          <tcid>c8169f11-fd76-40d0-81de-8287a7121b66</tcid>
-          <statecheck>
-            <title>Check the reading lamp before use</title>
-            <expected>
+          <awaitvaluematch>
+            <title>Cabin lamp output above 10 V</title>
+            <timeout><value><const>650</const></value><unit>ms</unit></timeout>
+            <compare>
+              <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|AnalogIn|CabinLamp_V|0|END_OF_OBJECT_SysVar|</dbobject>
+              <gt><const>10</const></gt>
+            </compare>
+          </awaitvaluematch>
+          <completion>
+            <title>Restore the periodic door status</title>
+            <set>
+              <title>Transmit door closed in AccessInputs</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|AccessInputs|DriverDoorOpen|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>0</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>Cabin lamp output falls below 1 V after fade-out</title>
+              <timeout><value><const>12000</const></value><unit>ms</unit></timeout>
               <compare>
-                <value><dbobject>SysVar_BEGIN_OF_OBJECT|1|Demo|Vehicle::Lighting|ReadingLampOn|0|END_OF_OBJECT_SysVar|</dbobject></value>
-                <eq><const>0</const></eq>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|AnalogIn|CabinLamp_V|0|END_OF_OBJECT_SysVar|</dbobject>
+                <lt><const>1</const></lt>
               </compare>
-            </expected>
-          </statecheck>
+            </awaitvaluematch>
+          </completion>
         </tc>
       </tf>
+      <tf>
+        <title>Supply monitoring</title>
+        <tc>
+          <title>DUT reports undervoltage on BodyCAN</title>
+          <tcid>27b24415-b58f-4dee-99dd-f4131b3828bc</tcid>
+          <preparation>
+            <title>Nominal supply</title>
+            <awaitvaluematch>
+              <title>Undervoltage flag clear</title>
+              <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+              <await_nextupdate><bool>true</bool></await_nextupdate>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|PowerFeedback|Undervoltage|0|END_OF_OBJECT_SysVar|</dbobject>
+                <eq><const>0</const></eq>
+              </compare>
+            </awaitvaluematch>
+          </preparation>
+          <set>
+            <title>Reduce the supply to 9 V</title>
+            <in>
+              <assignment>
+                <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Setpoint_V|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                <source><const>9</const></source>
+              </assignment>
+            </in>
+          </set>
+          <awaitvaluematch>
+            <title>Measured supply below 9.5 V</title>
+            <timeout><value><const>300</const></value><unit>ms</unit></timeout>
+            <compare>
+              <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Measured_V|0|END_OF_OBJECT_SysVar|</dbobject>
+              <lt><const>9.5</const></lt>
+            </compare>
+          </awaitvaluematch>
+          <awaitvaluematch>
+            <title>DUT asserts the undervoltage flag</title>
+            <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+            <await_nextupdate><bool>true</bool></await_nextupdate>
+            <compare>
+              <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|PowerFeedback|Undervoltage|0|END_OF_OBJECT_SysVar|</dbobject>
+              <eq><const>1</const></eq>
+            </compare>
+          </awaitvaluematch>
+          <completion>
+            <title>Restore nominal supply</title>
+            <set>
+              <title>Return the supply to 13.5 V</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Setpoint_V|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>13.5</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>Measured supply above 13 V</title>
+              <timeout><value><const>300</const></value><unit>ms</unit></timeout>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Measured_V|0|END_OF_OBJECT_SysVar|</dbobject>
+                <gt><const>13</const></gt>
+              </compare>
+            </awaitvaluematch>
+            <awaitvaluematch>
+              <title>DUT clears the undervoltage flag</title>
+              <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+              <await_nextupdate><bool>true</bool></await_nextupdate>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|PowerFeedback|Undervoltage|0|END_OF_OBJECT_SysVar|</dbobject>
+                <eq><const>0</const></eq>
+              </compare>
+            </awaitvaluematch>
+          </completion>
+        </tc>
+      </tf>
+      <tf>
+        <title>Communication monitoring</title>
+        <tc>
+          <title>Lighting status available on request</title>
+          <tcid>f9c05960-f568-41b1-9651-94fd5aea58f7</tcid>
+          <preparation>
+            <title>No status request</title>
+            <set>
+              <title>Clear the periodic request bit</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingRequest|StatusRequested|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>0</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>Status validity flag clear</title>
+              <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+              <await_nextupdate><bool>true</bool></await_nextupdate>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingResponse|StatusValid|0|END_OF_OBJECT_SysVar|</dbobject>
+                <eq><const>0</const></eq>
+              </compare>
+            </awaitvaluematch>
+          </preparation>
+          <set>
+            <title>Assert the periodic request bit</title>
+            <in>
+              <assignment>
+                <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingRequest|StatusRequested|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                <source><const>1</const></source>
+              </assignment>
+            </in>
+          </set>
+          <awaitsignalsavailable>
+            <title>Lighting response signal available on BodyCAN</title>
+            <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+            <signal>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::LightingResponse|StatusValid|END_OF_OBJECT_DBSignal</signal>
+          </awaitsignalsavailable>
+          <awaitvaluematch>
+            <title>Fresh DUT response indicates valid status</title>
+            <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+            <await_nextupdate><bool>true</bool></await_nextupdate>
+            <compare>
+              <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingResponse|StatusValid|0|END_OF_OBJECT_SysVar|</dbobject>
+              <eq><const>1</const></eq>
+            </compare>
+          </awaitvaluematch>
+          <completion>
+            <title>Restore the idle request</title>
+            <set>
+              <title>Clear the periodic request bit</title>
+              <in>
+                <assignment>
+                  <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingRequest|StatusRequested|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+                  <source><const>0</const></source>
+                </assignment>
+              </in>
+            </set>
+            <awaitvaluematch>
+              <title>DUT clears status validity</title>
+              <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+              <await_nextupdate><bool>true</bool></await_nextupdate>
+              <compare>
+                <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingResponse|StatusValid|0|END_OF_OBJECT_SysVar|</dbobject>
+                <eq><const>0</const></eq>
+              </compare>
+            </awaitvaluematch>
+          </completion>
+        </tc>
+      </tf>
+      <completion>
+        <title>Return the bench to idle</title>
+        <set>
+          <title>Deassert the ignition input</title>
+          <in>
+            <assignment>
+              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|DigitalOut|Ignition|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+              <source><const>0</const></source>
+            </assignment>
+          </in>
+        </set>
+        <set>
+          <title>Disable supply voltage</title>
+          <in>
+            <assignment>
+              <sink><dbobject>SysVar_BEGIN_OF_OBJECT|1|Bench|Supply|Setpoint_V|0|END_OF_OBJECT_SysVar|</dbobject></sink>
+              <source><const>0</const></source>
+            </assignment>
+          </in>
+        </set>
+      </completion>
     </tf>
   </tt>
   <ttlib>

@@ -8,6 +8,10 @@ VTT Viewer is a **viewer and translator**, not a test executor, a VTT editor, or
 
 ## The experience we want
 
+Our primary use is reviewing automated hardware-in-the-loop (HIL) tests of an ECU, the device under test (DUT). The bench simulates the surrounding vehicle. Reviewers need to trace a stimulus through the expected DUT response, its timing and the restoration of bench state.
+
+Vector system variables (SysVars) are configured by the HIL team. They can represent bus signals integrated from an AUTOSAR ECU Extract, simulated I/O, supply settings or measured quantities. Preserve the names that connect a test to its bench and signal database. A path alone does not establish signal direction or physical meaning.
+
 A developer points VTT Viewer at a `.vtt` file and gets useful, readable HTML with minimal setup. A reviewer should be able to follow what a test does without deciphering raw XML:
 
 - Which fixtures and test cases exist, including nested hierarchy and meaningful titles.
