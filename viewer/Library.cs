@@ -15,15 +15,19 @@ sealed class Library
             AttributesToSkip = FileAttributes.ReparsePoint, MatchCasing = MatchCasing.CaseInsensitive
         });
 
-    public static Library Load(string directory)
+    public static Library Load(string location)
     {
-        var root = Path.GetFullPath(directory);
+        var root = Path.GetFullPath(location);
         if (root.StartsWith(@"\\", StringComparison.Ordinal) ||
             (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("Choose a local library directory without links.");
+            throw new InvalidDataException("Choose a local VTT or library directory without links.");
+        bool single = File.Exists(root);
+        if (single && !Path.GetExtension(root).Equals(".vtt", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("A single library file must have the .vtt extension.");
         var result = new Library();
-        foreach (var path in Files(root))
+        foreach (var path in single ? new[] { root } : Files(root))
         {
+            var relative = single ? Path.GetFileName(path) : Path.GetRelativePath(root, path);
             var document = Read(path);
             foreach (var kind in new[] { "function", "tc", "ts" })
             {
@@ -34,7 +38,7 @@ sealed class Library
                         !Active(definition) || Signature(definition) is not string[] types) continue;
                     if (!result.exports.TryGetValue((kind, name), out var entries))
                         result.exports[(kind, name)] = entries = [];
-                    entries.Add(new(Path.GetRelativePath(root, path), types));
+                    entries.Add(new(relative, types));
                 }
             }
         }
@@ -65,9 +69,15 @@ sealed class Library
     {
         file = null;
         if (!exports.TryGetValue((kind, name), out var entries)) return "unresolved call";
-        var exact = entries.Where(e => e.Types.SequenceEqual(types)).Take(2).ToList();
+        var exact = entries.Where(e => e.Types.SequenceEqual(types)).ToList();
         if (exact.Count == 0) return "exported signature mismatch";
-        if (exact.Count > 1) return "ambiguous exported signature";
+        if (exact.Count > 1)
+        {
+            var paths = exact.Select(e => e.File).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            var preview = string.Join(" · ", paths.Take(3));
+            if (paths.Count > 3) preview += $" · {paths.Count - 3} more files";
+            return $"ambiguous exported signature · {exact.Count} definitions · {preview}";
+        }
         file = exact[0].File;
         return "matching export · " + file;
     }

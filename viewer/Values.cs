@@ -30,33 +30,80 @@ static partial class Values
     static bool Only(XElement e, params string[] tags) =>
         e.Elements().All(c => c.Name.Namespace == Ns && tags.Contains(c.Name.LocalName));
 
-    // A declaration is evidence of a name in scope, never of its current value.
-    static Operand Reference(XElement node, string name)
+    // Built once on the first miss. This index explains misses, never establishes a binding.
+    sealed record DeclaredNames(HashSet<string> Exact, HashSet<string> IgnoreCase);
+
+    static string MissingNameHint(XElement node, string name)
     {
-        foreach (var owner in node.Ancestors())
+        var root = node.Ancestors().Last();
+        if (root.Annotation<DeclaredNames>() is not { } names)
         {
-            if ((owner.Name == Ns+"for" || owner.Name == Ns+"foreach") && Field(owner, "loopvar") == name)
-                return new("$"+name, "loop variable");
-            // A later local declaration cannot hide an outer binding yet.
-            var locals = owner.Elements(Ns+"variables").Elements(Ns+"variable_definition")
-                .Where(d => Field(d, "name") == name && XNode.CompareDocumentOrder(d, node) < 0 &&
-                            !node.Ancestors().Contains(d));
-            var parameters = owner.Elements(Ns+"parameters").Elements(Ns+"parameter_definition")
-                .Where(d => Field(d, "name") == name);
-            var definitions = locals.Concat(parameters).Take(2).ToArray();
-            if (definitions.Length == 0) continue;
-            if (definitions.Length > 1) return new("$"+name, "ambiguous declaration", true);
-            var scope = Sections.GetValueOrDefault(owner.Name.LocalName, owner.Name.LocalName);
-            return new("$"+name, "declared in " + scope);
+            var exact = root.Descendants()
+                .Where(e => e.Name == Ns+"parameter_definition" || e.Name == Ns+"variable_definition")
+                .Select(e => Field(e, "name")).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            names = new(exact, new(exact, StringComparer.OrdinalIgnoreCase));
+            root.AddAnnotation(names);
         }
-        return new("$"+name, "unresolved variable", true);
+        if (names.Exact.Contains(name)) return " · declaration outside visible scope";
+        return names.IgnoreCase.Contains(name) ? " · similar spelling with different case" : "";
     }
 
-    static Operand PathLabel(string raw)
+    // A declaration is evidence of a name in scope, never of its current value.
+    static Operand Reference(XElement node, string name, bool symbol = false)
+    {
+        var text = (symbol ? "Symbol $" : "$") + name;
+        var dot = name.IndexOf('.');
+        var root = dot > 0 ? name[..dot] : name;
+        foreach (var owner in node.Ancestors())
+        {
+            if ((owner.Name == Ns+"for" || owner.Name == Ns+"foreach") && Field(owner, "loopvar") == root)
+            {
+                if (root == name) return new(text, "loop variable");
+                // Only a structured list supplies members. A nearer scalar loop shadows an outer one.
+                if (owner.Name == Ns+"foreach" && Field(owner, "listparameter") is string list &&
+                    StructuredList(list) is string source && IsMember(name[(dot+1)..]))
+                    return new(text, $"loop member of {source} · field unverified");
+                return new(text, "unresolved loop member", true);
+            }
+            // A later local declaration cannot hide an outer binding yet.
+            bool Matches(XElement d) => Field(d, "name") is string n && (n == name || n == root);
+            var locals = owner.Elements(Ns+"variables").Elements(Ns+"variable_definition")
+                .Where(d => Matches(d) && XNode.CompareDocumentOrder(d, node) < 0 && !node.Ancestors().Contains(d));
+            var parameters = owner.Elements(Ns+"parameters").Elements(Ns+"parameter_definition")
+                .Where(Matches);
+            var definitions = locals.Concat(parameters).Take(2).ToArray();
+            if (definitions.Length == 0) continue;
+            if (definitions.Length > 1) return new(text, "ambiguous declaration", true);
+            if (Field(definitions[0], "name") != name) break;
+            var scope = Sections.GetValueOrDefault(owner.Name.LocalName, owner.Name.LocalName);
+            return new(text, "declared in " + scope);
+        }
+        var reason = symbol ? "unresolved symbol" : "unresolved variable";
+        return new(text, reason + MissingNameHint(node, name), true);
+    }
+
+    static bool IsMember(string name) => name.Length > 0 && !char.IsDigit(name[0]) &&
+        name.All(c => char.IsLetterOrDigit(c) || c == '_');
+
+    static string? StructuredList(string raw) =>
+        raw.TrimEnd('|').Split('|') is ["ChParStList_BEGIN_OF_OBJECT", _, var list, "END_OF_OBJECT_ChParStList"]
+        && list.Length > 0 ? list : null;
+
+    static Operand PathLabel(string raw, XElement? context = null)
     {
         var parts = raw.TrimEnd('|').Split('|');
-        if (parts is ["ChParStList_BEGIN_OF_OBJECT", _, var list, "END_OF_OBJECT_ChParStList"] && list.Length > 0)
+        if (context != null && parts is ["$SymbolRef", var marker, var reference] &&
+            marker.Length > 0 && marker.All(char.IsAsciiDigit) && reference.Length > 0)
+            return Reference(context, reference, symbol: true);
+        if (parts[0] == "ChParStList_BEGIN_OF_OBJECT" && StructuredList(raw) is string list)
             return new(list, "structured list");
+        if (parts is ["ChParScalar_BEGIN_OF_OBJECT", _, var scalar, "END_OF_OBJECT_ChParScalar"] && scalar.Length > 0)
+            return new(scalar, "scalar parameter");
+        if (parts is ["VarProp_BEGIN_OF_OBJECT", _, var property, "END_OF_OBJECT_VarProp"] && property.Length > 0)
+            return new(property, "variant property");
+        if (parts is ["EnvVar_BEGIN_OF_OBJECT", _, var network, var env, "END_OF_OBJECT_EnvVar"]
+            && network.Length > 0 && env.Length > 0)
+            return new($"EnvVar {network}::{env}");
         if (parts is ["ChParList_BEGIN_OF_OBJECT", _, var memberName, "END_OF_OBJECT_ChParList"] && memberName.Length > 0)
             return new(memberName, "list member");
         // Keep numeric path segments. Some identify indexed variables.
@@ -99,7 +146,7 @@ static partial class Values
         return node.Name.LocalName switch {
             "const" when !sink => new(node.Value),
             "valuetable_entry" when !sink => new(text, "value table"),
-            "dbobject" => PathLabel(text),
+            "dbobject" => PathLabel(text, node),
             "variable" => Reference(node, text),
             _ => Operand.Missing("Unsupported " + node.Name.LocalName)
         };
@@ -108,13 +155,23 @@ static partial class Values
     static ValueLine Assignment(XElement a) =>
         new(LineKind.Assignment, Read(One(a, "sink"), true), Read(One(a, "source")));
 
+    static Operand TypedValue(XElement? container, string? type)
+    {
+        // An explicit string literal can be empty. An empty value wrapper has no operand.
+        if (string.Equals(type, "string", StringComparison.OrdinalIgnoreCase) &&
+            container?.Elements().ToArray() is [var literal] && literal.Name == Ns+"const" &&
+            !literal.HasElements && literal.Value.Length == 0)
+            return new("\"\"", "empty string");
+        return Read(container);
+    }
+
     static ValueLine Declaration(XElement d)
     {
         var name = Field(d, "name");
         var type = Field(d, "type");
         var target = name == null ? Operand.Missing("Missing name") :
             new Operand("$"+name, type ?? "missing type", type == null);
-        return new(LineKind.Declaration, target, Read(One(d, "source")));
+        return new(LineKind.Declaration, target, TypedValue(One(d, "source"), type));
     }
 
     public static ValueSummary? Describe(XElement e, string tag, Library? library)

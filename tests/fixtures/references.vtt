@@ -1,0 +1,62 @@
+<ttroot xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tt>
+    <tc>
+      <title>Sample plan</title>
+      <variables>
+        <variable_definition><name>description</name><type>string</type><source><const/></source></variable_definition>
+      </variables>
+      <foreach>
+        <loopvar>row</loopvar>
+        <listparameter>ChParStList_BEGIN_OF_OBJECT|7|BenchPlan|END_OF_OBJECT_ChParStList|</listparameter>
+        <set><in>
+          <assignment>
+            <sink><dbobject>$SymbolRef|8|row.Output</dbobject></sink>
+            <source><variable>row.Demand</variable></source>
+          </assignment>
+        </in></set>
+        <awaitsignalsavailable>
+          <timeout><value><const>5</const></value><unit>ms</unit></timeout>
+          <signal>$SymbolRef|8|row.Feedback</signal>
+        </awaitsignalsavailable>
+        <foreach>
+          <loopvar>row</loopvar>
+          <listparameter>ChParList_BEGIN_OF_OBJECT|7|Other|END_OF_OBJECT_ChParList|</listparameter>
+          <report><text>Scalar shadow</text><object><variable>row.Demand</variable></object></report>
+        </foreach>
+        <report><text>Bad member</text><object><variable>row..Demand</variable></object></report>
+        <ttfunction>
+          <name>Apply</name>
+          <param><type>symbol</type><value><dbobject>$SymbolRef|8|row.Output</dbobject></value></param>
+          <param><type>string</type><value><const/></value></param>
+        </ttfunction>
+      </foreach>
+      <report><text>Outside loop</text><object><variable>row.Demand</variable></object></report>
+      <report>
+        <text>Other objects</text>
+        <object><dbobject>ChParScalar_BEGIN_OF_OBJECT|5|RampEnd|END_OF_OBJECT_ChParScalar|</dbobject></object>
+        <object><dbobject>EnvVar_BEGIN_OF_OBJECT|3|Sandbox|Current|END_OF_OBJECT_EnvVar|</dbobject></object>
+        <object><dbobject>VarProp_BEGIN_OF_OBJECT|2|Equipment|END_OF_OBJECT_VarProp|</dbobject></object>
+      </report>
+      <report><text>Bad path</text><object><dbobject>$SymbolRef|x|row.Output</dbobject></object></report>
+      <report><text>Wrong scope</text><object><dbobject>$SymbolRef|8|pin</dbobject></object></report>
+      <report><text>Case differs</text><object><variable>Description</variable></object></report>
+      <ttfunction>
+        <name>Apply</name>
+        <param><type>symbol</type><value><dbobject>$SymbolRef|8|unbound</dbobject></value></param>
+        <param><type>string</type><value/></param>
+      </ttfunction>
+    </tc>
+  </tt>
+  <ttlib>
+    <function_definitions>
+      <function_definition>
+        <name>Apply</name>
+        <parameters>
+          <parameter_definition><name>pin</name><type>symbol</type></parameter_definition>
+          <parameter_definition><name>label</name><type>string</type></parameter_definition>
+        </parameters>
+        <set><in><assignment><sink><dbobject>$SymbolRef|8|pin</dbobject></sink><source><const>1</const></source></assignment></in></set>
+      </function_definition>
+    </function_definitions>
+  </ttlib>
+</ttroot>

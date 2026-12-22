@@ -99,7 +99,7 @@ static partial class Values
             if (part is not ("param" or "returnvalue")) { incomplete = true; continue; }
             bool argument = part == "param";
             var type = Field(child, "type");
-            var operand = list && argument ? ListOperand(child) : Read(One(child, "value"));
+            var operand = list && argument ? ListOperand(child) : TypedValue(One(child, "value"), type);
             var caption = argument ? $"Arg {++position}" : "Return";
             lines.Add(new(argument ? LineKind.Argument : LineKind.Return, null, operand,
                 Caption: $"{caption} ({type ?? "unknown type"})"));

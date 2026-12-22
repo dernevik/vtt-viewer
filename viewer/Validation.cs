@@ -114,7 +114,7 @@ static class Validation
         int assignments = 0, incomplete = 0, declarations = 0, sourceAssignments = 0;
         int external = 0, incompleteExternal = 0;
         int references = 0, candidates = 0, externalCases = 0, incompleteCases = 0;
-        int functions = 0, localFunctions = 0, sharedFunctions = 0, sharedCases = 0;
+        int functions = 0, localFunctions = 0, sharedFunctions = 0, sharedCases = 0, incompleteMatches = 0;
         foreach (var path in Library.Files(directory))
         {
             try {
@@ -134,6 +134,8 @@ static class Validation
                         functions++;
                         if (item.Values?.Definition != null) localFunctions++;
                         if (item.Values?.ExportFile != null) sharedFunctions++;
+                        if (item.Unsupported && (item.Values?.Definition != null || item.Values?.ExportFile != null))
+                            incompleteMatches++;
                     }
                     if (item.Tag is "tttestcase" or "tttestcaselist")
                     {
@@ -170,6 +172,7 @@ static class Validation
         Console.WriteLine($"Passed {ok}, failed {failed}. Fixtures {fixtures}, cases {cases}, inactive {inactive}, inherited {inherited}.");
         Console.WriteLine($"Assignment rows {assignments} / {sourceAssignments} source assignments, incomplete operands {incomplete}. Declarations {declarations}.");
         Console.WriteLine($"Table functions {functions}, local candidates {localFunctions}, exported candidates {sharedFunctions}.");
+        Console.WriteLine($"Table functions without a unique candidate {functions-localFunctions-sharedFunctions}, incomplete despite a candidate {incompleteMatches}.");
         Console.WriteLine($"Case references and lists {references}, local candidates {candidates}, exported candidates {sharedCases}. External cases and lists {externalCases}, incomplete {incompleteCases}.");
         Console.WriteLine($"External functions {external}, incomplete {incompleteExternal}. Targets unverified.");
         Console.WriteLine($"Command settings for review: {reviews.Values.Sum()}");

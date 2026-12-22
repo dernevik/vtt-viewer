@@ -5,7 +5,7 @@ namespace Viewer;
 
 static partial class Values
 {
-    static Operand MonitorObject(string? raw)
+    static Operand MonitorObject(string? raw, XElement context)
     {
         if (string.IsNullOrWhiteSpace(raw)) return Operand.Missing("Missing object");
         var p = raw.TrimEnd('|').Split('|');
@@ -21,21 +21,21 @@ static partial class Values
             return new($"{p[5]} / {p[8]} / {p[18]}", "short path");
         if (p is ["Pdu_BEGIN_OF_OBJECT", _, var bus, var frame, "END_OF_OBJECT_Pdu"])
             return new($"{bus} / {frame}");
-        return PathLabel(raw);
+        return PathLabel(raw, context);
     }
 
     static Operand Pdu(XElement pdu)
     {
         if (pdu.Name != Ns+"pdu" || !Only(pdu, "dbobject", "payload") ||
             pdu.Elements(Ns+"payload").Skip(1).Any()) return Operand.Missing("Unsupported PDU layout");
-        var parts = new List<Operand> { MonitorObject(Field(pdu, "dbobject")) };
+        var parts = new List<Operand> { MonitorObject(Field(pdu, "dbobject"), pdu) };
         if (One(pdu, "payload") is XElement payload)
         {
             foreach (var signal in payload.Elements())
             {
                 if (signal.Name != Ns+"signal" || !Only(signal, "dbobject", "source"))
                     return Operand.Missing("Unsupported payload");
-                var target = MonitorObject(Field(signal, "dbobject"));
+                var target = MonitorObject(Field(signal, "dbobject"), signal);
                 var value = Read(One(signal, "source"));
                 parts.Add(new($"{target.Text} = {value.Text}", value.Note, target.Unknown || value.Unknown));
             }
@@ -92,12 +92,12 @@ static partial class Values
                     if (!part.HasElements) Add("PDU", Operand.Missing("Missing objects"));
                     break;
                 case "object" when tag == "isalive":
-                    Add("Object", MonitorObject(Field(part, "node")));
+                    Add("Object", MonitorObject(Field(part, "node"), part));
                     incomplete |= !Only(part, "node");
                     break;
                 case "dbobject" when tag == "novaluechange":
                 case "signal" when tag == "awaitsignalsavailable":
-                    Add("Object", MonitorObject(part.HasElements ? null : part.Value.Trim()));
+                    Add("Object", MonitorObject(part.HasElements ? null : part.Value.Trim(), part));
                     break;
                 case "ecu" when tag == "faultmem_dtcs":
                     var raw = Field(e, "ecu");

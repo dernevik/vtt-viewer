@@ -33,7 +33,7 @@ The second example demonstrates nested fixtures, branches, loops, inactive cases
 
 The viewer preserves source order. It treats an explicit false or zero activation flag as disabling the subtree, including children marked active. Missing flags inherit the parent state. Conditions, loop iterations and calls are not evaluated.
 
-SET operations and state change inputs list assignments in order. The arrow points to the destination. Variable declarations show initial values. A reference such as `$delay` identifies the nearest matching declaration without substituting a runtime value. Waits retain the original value and unit. Expand an operation to check its source XML, including the full object path.
+SET operations and state change inputs list assignments in order. The arrow points to the destination. Variable declarations show initial values. A reference such as `$delay` identifies the nearest matching declaration without substituting a runtime value. A structured loop member such as `$row.Demand` shows the source list. **Field unverified** means the viewer can identify the loop but has no external schema to verify the field. Expand an operation to inspect its full object path in XML.
 
 State changes show inputs, delays and expected comparisons in source order. State checks and value matches include ranges, tolerances and alternative values. Expressions appear as unevaluated text. Function calls list typed arguments. Table functions can match a definition in the same file. The **External** badge identifies unverified CAPL and .NET calls. A separate **Incomplete** warning indicates missing or unsupported information. See [design and limits](documentation/DESIGN.md).
 
@@ -43,6 +43,7 @@ For examples of command settings, incomplete operands, variable scope and functi
 
 ```powershell
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/semantics.vtt local-output/semantics.html
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/references.vtt local-output/references.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt local-output/values.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/calls.vtt local-output/calls.html
@@ -58,10 +59,11 @@ The monitoring example covers loop bounds, nested iteration, compound conditions
 
 ### Optional cross-file lookup
 
-By default the viewer searches only the input document. Append `--library DIR` to scan a local directory recursively for exported table functions and test cases. Use the smallest relevant directory. Each VTT in it must parse successfully. Relative library filenames may appear in reports. Keep reports local when using private files.
+By default the viewer searches only the input document. Append `--library PATH` to index one local VTT or a directory of VTTs recursively. Prefer the actual project's library. A collection containing multiple versions may have several exports with identical signatures. The report shows the number of matches and up to three relative filenames. If you know which file supplies the export, select that file explicitly. This limits **all** cross-file lookups in that invocation. Each indexed file must parse successfully. Keep reports local when using private files.
 
 ```powershell
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/library/caller.vtt local-output/library.html --library tests/fixtures/library
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/library/caller.vtt local-output/selected-library.html --library tests/fixtures/library/second.vtt
 dotnet viewer/bin/Release/net9.0/Viewer.dll validate tests/fixtures/library --library tests/fixtures/library
 ```
 

@@ -67,7 +67,7 @@ try {
     Assert-Review ($durations[2].InnerText -ceq '$delay s (declared in Test table)') 'Outer variable lookup'
     Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
     Assert-Review ($durations[4].InnerText -ceq '$delay ms (declared in Test table)') 'Premature shadowing'
-    Assert-Review ($durations[5].InnerText -ceq '$later ms (unresolved variable)') 'Forward reference silently resolved'
+    Assert-Review ($durations[5].InnerText -ceq '$later ms (unresolved variable · declaration outside visible scope)') 'Forward reference silently resolved'
     Assert-Review ($durations[6].InnerText -ceq '$delay ms (declared in Test case)') 'Local declaration not visible'
     Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
 
@@ -90,6 +90,24 @@ try {
     Assert-Review ($fault[0].InnerText -match 'Target Simulator.*test failed true.*pending false.*Mandatory 001AB2.*NotAllowed 003CD4') 'Fault status or code order'
     Assert-Review ($fault[1].InnerText -match 'mandatory \(default\) 007ABC') 'Default occurrence'
     Assert-Review ($fault[2].InnerText -match 'Incomplete.*invalid occurrence.*009AAA') 'Malformed occurrence received default'
+    [xml]$referenceDoc = Read-Review (Join-Path $PSScriptRoot 'fixtures\references.vtt')
+    $bindings = $referenceDoc.SelectNodes('//details[@data-tag="set"]/summary')
+    Assert-Review ($bindings[0].InnerText -match 'Symbol \$row.Output \(loop member of BenchPlan · field unverified\) ← \$row.Demand') 'Structured assignment binding'
+    Assert-Review ($bindings[1].InnerText.Contains('Symbol $pin (declared in Function definition)')) 'Symbol parameter binding'
+    Assert-Review ($referenceDoc.SelectSingleNode('//details[@data-tag="awaitsignalsavailable"]/summary').InnerText.Contains('Symbol $row.Feedback (loop member of BenchPlan')) 'Monitor member binding'
+    $referenceReports = $referenceDoc.SelectNodes('//details[@data-tag="report"]/summary')
+    Assert-Review ($referenceReports[0].InnerText.Contains('unresolved loop member')) 'Scalar loop shadowing'
+    Assert-Review ($referenceReports[1].InnerText.Contains('unresolved loop member')) 'Malformed dotted name'
+    Assert-Review ($referenceReports[2].InnerText.Contains('unresolved variable')) 'Member leaked outside loop'
+    Assert-Review ($referenceReports[3].InnerText -match 'RampEnd \(scalar parameter\).*EnvVar Sandbox::Current.*Equipment \(variant property\)') 'Parameter and environment paths'
+    Assert-Review ($referenceReports[4].InnerText.Contains('$SymbolRef|x|row.Output (unrecognized object path)')) 'Malformed symbol token'
+    Assert-Review ($referenceReports[5].InnerText.Contains('unresolved symbol · declaration outside visible scope')) 'Sibling parameter leaked'
+    Assert-Review ($referenceReports[6].InnerText.Contains('unresolved variable · similar spelling with different case')) 'Case-only match silently resolved'
+    $tableCalls = $referenceDoc.SelectNodes('//details[@data-tag="ttfunction"]')
+    Assert-Review ($tableCalls[0].summary.InnerText.Contains('"" (empty string)') -and !$tableCalls[0].summary.InnerText.Contains('Incomplete') -and
+        $tableCalls[0].a.href.TrimStart('#') -ceq $referenceDoc.SelectSingleNode('//details[@data-tag="function_definition"]').id) 'Typed empty string and resolved local call'
+    Assert-Review ($referenceDoc.SelectSingleNode('//span[@data-kind="Declaration"]').InnerText.Contains('"" (empty string)')) 'Empty declaration'
+    Assert-Review ($tableCalls[1].summary.InnerText -match 'Incomplete.*unresolved symbol.*Missing or multiple operands') 'Missing arguments treated as empty literals'
     $library = Join-Path $PSScriptRoot 'fixtures\library'
     $caller = Join-Path $library 'caller.vtt'
     [xml]$alone = Read-Review $caller
@@ -101,7 +119,7 @@ try {
     [xml]$linked = [IO.File]::ReadAllText($out)
     $resolution = $linked.SelectNodes('//details[@data-tag="ttfunction"]/summary').InnerText
     Assert-Review ($resolution[1] -match 'matching export.*nested.*shared.vtt' -and !$resolution[1].Contains($library)) 'Missing relative export'
-    Assert-Review ($resolution[2].Contains('ambiguous exported signature')) 'Duplicate export'
+    Assert-Review ($resolution[2] -match 'ambiguous exported signature.*2 definitions.*nested.*shared.vtt.*second.vtt' -and !$resolution[2].Contains($library)) 'Duplicate export candidates'
     Assert-Review ($resolution[3].Contains('unresolved call') -and $resolution[4].Contains('unresolved call')) 'Private or disabled export'
     Assert-Review ($resolution[5].Contains('exported signature mismatch')) 'Mismatched export'
     Assert-Review ($resolution[6].Contains('external reference') -and $resolution[7].Contains('inactive')) 'Unsafe fallback'
@@ -109,6 +127,14 @@ try {
     Assert-Review ($LASTEXITCODE -eq 0) 'Library report failed'
     [xml]$linked = [IO.File]::ReadAllText($out)
     Assert-Review ($linked.SelectSingleNode('//details[@data-tag="tttestcase"]/summary').InnerText.Contains('matching export')) 'Case export lookup'
+    dotnet $cli render $caller $out --library (Join-Path $library 'second.vtt')
+    Assert-Review ($LASTEXITCODE -eq 0) 'Single-file library lookup failed'
+    [xml]$scoped = [IO.File]::ReadAllText($out)
+    $selected = $scoped.SelectNodes('//details[@data-tag="ttfunction"]/summary').InnerText
+    Assert-Review ($selected[2] -match 'Duplicate.*matching export · second.vtt' -and !$selected[2].Contains($library)) 'Single-file selection'
+    Assert-Review ($selected[1].Contains('unresolved call') -and $selected[0].Contains('local name and parameter types match')) 'Single-file lookup leaked to siblings or displaced locals'
+    dotnet $cli render $caller $out --library $out 2>$null
+    Assert-Review ($LASTEXITCODE -eq 1) 'Accepted non-VTT library file'
     $callFile = Join-Path $PSScriptRoot 'fixtures\calls.vtt'
     [xml]$caseDoc = Read-Review $callFile
     $refs = $caseDoc.SelectNodes('//details[@data-tag="tttestcase"]')

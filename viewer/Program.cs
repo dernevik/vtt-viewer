@@ -15,7 +15,7 @@ try
         (args.Length != 3 && args is not [_, _, _, "--fixture" or "--case", _]) ||
         !Path.GetExtension(output).Equals(".html", StringComparison.OrdinalIgnoreCase))
     {
-        Console.Error.WriteLine("Usage: Viewer render INPUT.vtt OUTPUT.html [--fixture TITLE | --case TITLE] [--library DIR] | Viewer validate DIRECTORY [--library DIR]");
+        Console.Error.WriteLine("Usage: Viewer render INPUT.vtt OUTPUT.html [--fixture TITLE | --case TITLE] [--library PATH] | Viewer validate DIRECTORY [--library PATH]");
         return 2;
     }
     var source = Table.Read(input);
