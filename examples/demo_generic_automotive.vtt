@@ -181,7 +181,6 @@
             <awaitvaluematch>
               <title>Undervoltage flag clear</title>
               <timeout><value><const>500</const></value><unit>ms</unit></timeout>
-              <await_nextupdate><bool>true</bool></await_nextupdate>
               <compare>
                 <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|PowerFeedback|Undervoltage|0|END_OF_OBJECT_SysVar|</dbobject>
                 <eq><const>0</const></eq>
@@ -208,7 +207,6 @@
           <awaitvaluematch>
             <title>DUT asserts the undervoltage flag</title>
             <timeout><value><const>500</const></value><unit>ms</unit></timeout>
-            <await_nextupdate><bool>true</bool></await_nextupdate>
             <compare>
               <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|PowerFeedback|Undervoltage|0|END_OF_OBJECT_SysVar|</dbobject>
               <eq><const>1</const></eq>
@@ -236,7 +234,6 @@
             <awaitvaluematch>
               <title>DUT clears the undervoltage flag</title>
               <timeout><value><const>500</const></value><unit>ms</unit></timeout>
-              <await_nextupdate><bool>true</bool></await_nextupdate>
               <compare>
                 <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|PowerFeedback|Undervoltage|0|END_OF_OBJECT_SysVar|</dbobject>
                 <eq><const>0</const></eq>
@@ -261,12 +258,17 @@
                 </assignment>
               </in>
             </set>
+            <awaitsignalsavailable>
+              <title>Lighting response signal available on BodyCAN</title>
+              <timeout><value><const>500</const></value><unit>ms</unit></timeout>
+              <signal>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::LightingResponse|StatusValid|END_OF_OBJECT_DBSignal</signal>
+            </awaitsignalsavailable>
             <awaitvaluematch>
               <title>Status validity flag clear</title>
               <timeout><value><const>500</const></value><unit>ms</unit></timeout>
               <await_nextupdate><bool>true</bool></await_nextupdate>
               <compare>
-                <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingResponse|StatusValid|0|END_OF_OBJECT_SysVar|</dbobject>
+                <dbobject>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::LightingResponse|StatusValid|END_OF_OBJECT_DBSignal</dbobject>
                 <eq><const>0</const></eq>
               </compare>
             </awaitvaluematch>
@@ -280,17 +282,12 @@
               </assignment>
             </in>
           </set>
-          <awaitsignalsavailable>
-            <title>Lighting response signal available on BodyCAN</title>
-            <timeout><value><const>500</const></value><unit>ms</unit></timeout>
-            <signal>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::LightingResponse|StatusValid|END_OF_OBJECT_DBSignal</signal>
-          </awaitsignalsavailable>
           <awaitvaluematch>
-            <title>Fresh DUT response indicates valid status</title>
+            <title>Updated BodyCAN signal indicates valid status</title>
             <timeout><value><const>500</const></value><unit>ms</unit></timeout>
             <await_nextupdate><bool>true</bool></await_nextupdate>
             <compare>
-              <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingResponse|StatusValid|0|END_OF_OBJECT_SysVar|</dbobject>
+              <dbobject>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::LightingResponse|StatusValid|END_OF_OBJECT_DBSignal</dbobject>
               <eq><const>1</const></eq>
             </compare>
           </awaitvaluematch>
@@ -310,7 +307,7 @@
               <timeout><value><const>500</const></value><unit>ms</unit></timeout>
               <await_nextupdate><bool>true</bool></await_nextupdate>
               <compare>
-                <dbobject>SysVar_BEGIN_OF_OBJECT|1|BodyCAN|LightingResponse|StatusValid|0|END_OF_OBJECT_SysVar|</dbobject>
+                <dbobject>DBSignal_BEGIN_OF_OBJECT|6|BodyCAN::LightingResponse|StatusValid|END_OF_OBJECT_DBSignal</dbobject>
                 <eq><const>0</const></eq>
               </compare>
             </awaitvaluematch>

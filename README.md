@@ -19,13 +19,15 @@ Open the generated HTML locally. The automotive demo models a hardware-in-the-lo
 | Brake lighting | Digital brake switch input | Stop lamp output rises above 10 V within 200 ms |
 | Cabin lighting | Door status in a periodic CAN PDU | Cabin lamp voltage rises and later falls after fade-out |
 | Undervoltage | Supply reduced from 13.5 V to 9 V | DUT reports undervoltage on CAN and clears it after recovery |
-| Communication | Periodic status request bit | Response signal becomes available and reports valid status |
+| Communication | Periodic status request bit | An updated CAN signal reports valid status |
 
 These are synthetic channels, signal mappings and limits. The demo assumes an idle bench and known initial inputs. Import and execution in vTESTstudio have not been verified.
 
 Vector system variables (SysVars) depend on the HIL configuration. Bus signals can come from an AUTOSAR ECU Extract. In this example, `BodyCAN::AccessInputs::DriverDoorOpen` identifies the bus, PDU and signal. `Bench::DigitalOut` drives inputs to the DUT and `Bench::AnalogIn` measures its outputs. Other benches can use different conventions.
 
 Read **Set**, **State change** and **Await value match** as Vector test commands. In the demo, State change sets the supply and waits 350 ms before checking the readback. The brake test uses Await value match with a 200 ms timeout, so the expected voltage can be reached sooner.
+
+The communication case uses [Await Signals Available](https://help.vector.com/vTESTstudio/11/en/Help/Content/Topics/TestCommands/Commands/TCAwaitSignalsAvailable.htm) during preparation. A signal received earlier in the measurement can already satisfy this check. After setting the request bit, the case uses [Await Value Match](https://help.vector.com/vTESTstudio/11/en/Help/Content/Topics/TestCommands/Commands/TCAwaitValueMatch.htm) with signal updates enabled on a direct CAN signal. This option has no effect on SysVars, even when they mirror bus traffic.
 
 The second example demonstrates nested fixtures, branches, loops, inactive cases and standalone definitions. Expand a warning to inspect the XML. Reports are self-contained and include source content. The output directory is created if needed and a successful render replaces the named HTML file.
 

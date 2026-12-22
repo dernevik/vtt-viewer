@@ -195,7 +195,10 @@ try {
         Assert-Review ($cleanup.InnerText -ceq "SysVar $($restore[$i])") "Missing HIL case restoration $i"
     }
     $feedback = $hilCases[3].SelectNodes('details[@data-tag="awaitvaluematch"]/summary/span[@data-kind]')
-    Assert-Review (($feedback.InnerText -join '|') -ceq 'Timeout 500 ms|Await next update true|Match SysVar BodyCAN::LightingResponse::StatusValid == 1') 'Fresh DUT status'
+    Assert-Review (($feedback.InnerText -join '|') -ceq 'Timeout 500 ms|Await next update true|Match Signal BodyCAN::LightingResponse::StatusValid == 1') 'Updated DUT bus signal'
+    Assert-Review ($hilCases[3].SelectNodes('details[@data-tag="preparation"]/details[@data-tag="awaitsignalsavailable"]').Count -eq 1) 'Check signal availability in preparation'
+    $ineffective = $demo.SelectNodes('//details[@data-tag="awaitvaluematch"]/summary[contains(., "Match SysVar") and contains(., "Await next update true")]')
+    Assert-Review ($ineffective.Count -eq 0) 'Demo relies on signal updates for a SysVar'
     $shutdown = $hil.SelectNodes('details[@data-tag="completion"]//span[@data-kind="Assignment"]')
     Assert-Review (($shutdown.InnerText -join '|') -ceq 'SysVar Bench::DigitalOut::Ignition ← 0|SysVar Bench::Supply::Setpoint_V ← 0') 'HIL fixture shutdown'
     Assert-Review ($demo.SelectNodes('//summary/span[@class="warn"]').Count -eq 0) 'Uninterpreted demo step'
