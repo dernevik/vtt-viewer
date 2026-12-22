@@ -1,0 +1,73 @@
+<tt xmlns="http://www.vector-informatik.de/ITE/TestTable/1.0">
+  <tf>
+    <title>Bench monitoring</title>
+    <tc>
+      <title>Repeated samples</title>
+      <for>
+        <title>Count down</title>
+        <loopvar>tick</loopvar>
+        <loopvartype>int</loopvartype>
+        <startvalue><const>8</const></startvalue>
+        <stopvalue><const>0</const></stopvalue>
+        <increment><const>-2</const></increment>
+        <if>
+          <condition>
+            <operator>AND</operator>
+            <compare><value><variable>tick</variable></value><gt><const>1</const></gt></compare>
+            <compare><value><variable>tick</variable></value><le><const>6</const></le></compare>
+          </condition>
+          <foreach>
+            <loopvar>sample</loopvar>
+            <listparameter>ChParStList_BEGIN_OF_OBJECT|8|Readings|END_OF_OBJECT_ChParStList|</listparameter>
+            <report><text>Observe %d then %d</text><object><variable>tick</variable></object><object><variable>sample</variable></object></report>
+            <break><title>Stop the inner loop</title></break>
+          </foreach>
+        </if>
+      </for>
+      <report><text>Outside loop</text><object><variable>tick</variable></object></report>
+      <return><title>Finish</title></return>
+    </tc>
+    <tc>
+      <title>Watch communication</title>
+      <awaitsignalsavailable>
+        <timeout><value><const>2.50</const></value><unit>s</unit></timeout>
+        <signal>DBSignal_BEGIN_OF_OBJECT|6|Demo|Level|END_OF_OBJECT_DBSignal</signal>
+      </awaitsignalsavailable>
+      <isalive>
+        <checkid/>
+        <object><node>DBNode_BEGIN_OF_OBJECT|4|NodeOrFrameData_BEGIN_OF_OBJECT|3|5|Test|7|Link|Meter|END_OF_OBJECT_NodeOrFrameData|NodeData_BEGIN_OF_OBJECT|6|END_OF_OBJECT_NodeData|3|END_OF_OBJECT_|</node></object>
+        <time><value><const>415</const></value><unit>ms</unit></time>
+      </isalive>
+      <occurrence_count>
+        <checkid>pulse-count</checkid>
+        <objects>
+          <pdu>
+            <dbobject>DBFrameOrPDU_BEGIN_OF_OBJECT|4|NodeOrFrameData_BEGIN_OF_OBJECT|6|8|Lab|3|Input|Link|END_OF_OBJECT_NodeOrFrameData|FrameData_BEGIN_OF_OBJECT|9|3|7|4|2|Channel|5|Pulse|END_OF_OBJECT_FrameData|3|7|END_OF_OBJECT_|</dbobject>
+            <payload><signal><dbobject>DBSignal_BEGIN_OF_OBJECT|6|Demo|Level|END_OF_OBJECT_DBSignal</dbobject><source><const>0</const></source></signal></payload>
+          </pdu>
+          <pdu><dbobject>Pdu_BEGIN_OF_OBJECT|5|Demo|Echo|END_OF_OBJECT_Pdu</dbobject><payload/></pdu>
+        </objects>
+        <mincount><const>0</const></mincount>
+        <maxcount><const>3</const></maxcount>
+        <timeout><value><const>12</const></value><unit>ms</unit></timeout>
+      </occurrence_count>
+      <check_deactivation><checkid>pulse-count</checkid></check_deactivation>
+      <novaluechange><checkid>steady</checkid><dbobject>DBSignal_BEGIN_OF_OBJECT|6|Demo|Level|END_OF_OBJECT_DBSignal</dbobject></novaluechange>
+      <check_deactivation><checkid/></check_deactivation>
+    </tc>
+    <tc>
+      <title>Fault memory</title>
+      <faultmem_dtcs>
+        <ecu>DiaObj_BEGIN_OF_OBJECT|8|2|Simulator|||||7||END_OF_OBJECT_DiaObj|</ecu>
+        <reportservicedetails><enum>Summary</enum></reportservicedetails>
+        <dtcstatusuds>
+          <status_test_failed><bool>true</bool></status_test_failed>
+          <status_pending><bool>false</bool></status_pending>
+        </dtcstatusuds>
+        <dtc_content><occurrence><enum>Present</enum></occurrence><dtc><dtcraw><const>001AB2</const></dtcraw></dtc></dtc_content>
+        <dtc_content><occurrence><enum>Absent</enum></occurrence><dtc><dtcraw><const>003CD4</const></dtcraw></dtc></dtc_content>
+      </faultmem_dtcs>
+      <faultmem_dtcs><ecu>Simulator</ecu><dtc_content><dtc><dtcraw><const>007ABC</const></dtcraw></dtc></dtc_content></faultmem_dtcs>
+    </tc>
+  </tf>
+</tt>

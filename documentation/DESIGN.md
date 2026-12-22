@@ -34,3 +34,9 @@ Table cases, sequences and functions use separate definition containers. A case 
 `Diagnostics.cs` reads diagnostic service settings, request and response fields in source order. It retains byte literals, physical comparison operators, time units and variable copy direction. A recognized encoded path is shortened for display. Identifiers remain available in the expandable XML. No diagnostic database is consulted, and an empty response element only means no fields were specified. Missing sections and unfamiliar parameter layouts remain incomplete.
 
 Comments use the title field. Report messages retain their placeholders and list referenced objects separately. Inline CAPL uses whitespace-preserving, HTML-encoded text. The viewer never interpolates report strings or executes source code.
+
+## Control flow and monitoring
+
+Loop declarations, bounds, increments and lists are rendered at their source positions. References inside a loop can identify its iteration variable. No iteration count or bound inclusivity is inferred. Compound conditions retain the operator and ordered comparisons. Break and return are displayed without executing a branch.
+
+`Automotive.cs` renders monitor settings and payload comparisons. Empty check IDs display as unspecified. The viewer does not infer a deactivation target from a nearby check or matching title. Fault memory summaries retain the raw DTC literal, occurrence setting and UDS status flags. They do not decode a manufacturer-specific fault dictionary or infer a test result.

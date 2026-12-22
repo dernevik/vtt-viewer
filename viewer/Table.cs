@@ -95,9 +95,6 @@ static class Table
             else
             {
                 unsupported = true;
-                if (tag is "compare" or "condition") label = "Condition · " + tag;
-                if (tag is "loopvar" or "loopvartype" or "startvalue" or "stopvalue" or "increment" or "listparameter")
-                    title = string.Join(" · ", e.DescendantsAndSelf().Where(x => !x.HasElements).Select(x => x.Value.Trim()));
             }
         }
         return new(tag, label!, title, status, e, children, unsupported, values);

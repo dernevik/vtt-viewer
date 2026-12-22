@@ -35,6 +35,8 @@ static partial class Values
     {
         foreach (var owner in node.Ancestors())
         {
+            if ((owner.Name == Ns+"for" || owner.Name == Ns+"foreach") && Field(owner, "loopvar") == name)
+                return new("$"+name, "loop variable");
             var definitions = owner.Elements(Ns+"variables").Elements(Ns+"variable_definition")
                 .Concat(owner.Elements(Ns+"parameters").Elements(Ns+"parameter_definition"))
                 .Where(d => Field(d, "name") == name).Take(2).ToArray();
@@ -120,6 +122,35 @@ static partial class Values
         {
             case "diagservice":
                 return Diagnostic(e);
+            case "faultmem_dtcs" or "awaitsignalsavailable" or "isalive" or "occurrence_count"
+                or "check_deactivation" or "novaluechange":
+                return Automotive(e, tag);
+            case "condition":
+                var op = Field(e, "operator");
+                label = "Condition · " + (op ?? "missing operator");
+                partial = !Only(e, "operator", "compare") ||
+                    op?.ToUpperInvariant() is not ("AND" or "OR" or "XOR" or "&&" or "||");
+                foreach (var comparison in e.Elements(Ns+"compare"))
+                    lines.Add(Comparison(comparison));
+                partial |= lines.Count == 0;
+                break;
+            case "loopvar" or "loopvartype" or "listparameter":
+                label = tag switch { "loopvar" => "Loop variable", "loopvartype" => "Type", _ => "Iterate over" };
+                var text = e.Value.Trim();
+                Operand field = e.HasElements || text.Length == 0 ? Operand.Missing("Invalid " + label) :
+                    tag == "listparameter" ? PathLabel(text) : new((tag == "loopvar" ? "$" : "") + text);
+                lines.Add(new(LineKind.Option, null, field));
+                partial = field.Unknown;
+                break;
+            case "startvalue" or "stopvalue" or "increment":
+                label = tag switch { "startvalue" => "Start", "stopvalue" => "Stop", _ => "Increment" };
+                lines.Add(new(LineKind.Option, null, Read(e)));
+                partial = false;
+                break;
+            case "break" or "return":
+                label = tag == "break" ? "Break" : "Return";
+                partial = !Only(e, "title", "active") || e.Nodes().OfType<XText>().Any(t => !string.IsNullOrWhiteSpace(t.Value));
+                break;
             case "comment":
                 label = "Comment";
                 partial = Field(e, "title") == null || !Only(e, "title", "active");

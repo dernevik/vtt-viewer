@@ -38,6 +38,13 @@ static class Validation
             var title = node.Element(ns+"title")?.Value.Trim();
             if (string.IsNullOrEmpty(title)) title = node.Element(ns+"name")?.Value.Trim();
             int rows = tag switch {
+                "loopvar" or "loopvartype" or "startvalue" or "stopvalue" or "increment" or "listparameter" => 1,
+                "condition" => node.Elements(ns+"compare").Count(),
+                "faultmem_dtcs" or "awaitsignalsavailable" or "isalive" or "occurrence_count"
+                    or "check_deactivation" or "novaluechange" =>
+                    node.Elements().Where(c => c.Name != ns+"active" && c.Name != ns+"title")
+                        .Sum(c => tag == "occurrence_count" && c.Name == ns+"objects" || tag == "faultmem_dtcs" && c.Name == ns+"dtcstatusuds"
+                            ? Math.Max(1, c.Elements().Count()) : 1),
                 "diagservice" => node.Elements().Where(c => c.Name.Namespace == ns &&
                     c.Name.LocalName is not ("title" or "active")).Sum(c =>
                         c.Name.LocalName is "diagrequest" or "diagresponse" ? Math.Max(1, c.Elements().Count()) : 1),

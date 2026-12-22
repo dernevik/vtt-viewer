@@ -68,6 +68,24 @@ try {
     Assert-Review ($durations[3].InnerText -ceq '$duplicate ms (ambiguous declaration)') 'Ambiguous variable'
     Assert-Review ($values.SelectNodes('//span[@data-kind="Declaration"]')[1].InnerText -ceq '$delay (int) initially 16') 'Declaration'
 
+    [xml]$monitor = Read-Review (Join-Path $PSScriptRoot 'fixtures\monitoring.vtt')
+    $steps = $monitor.SelectNodes('//details[@data-tag="for"]/details/summary/span[@data-kind="Option"]')
+    Assert-Review (($steps.InnerText -join '|') -ceq '$tick|int|8|0|-2') 'Loop bounds and direction'
+    $logic = $monitor.SelectSingleNode('//details[@data-tag="condition"]/summary')
+    Assert-Review ($logic.InnerText.Contains('AND') -and ($logic.SelectNodes('span').InnerText -join '|') -ceq '$tick (loop variable) > 1|$tick (loop variable) <= 6') 'Compound condition'
+    $nested = $monitor.SelectSingleNode('//details[@data-tag="foreach"]')
+    Assert-Review ($nested.InnerText -match 'Readings \(structured list\).*' -and
+        $nested.SelectSingleNode('.//details[@data-tag="report"]/summary').InnerText -match 'tick .loop variable.*sample .loop variable') 'Nested loop scope'
+    Assert-Review ($monitor.SelectNodes('//details[@data-tag="report"]/summary[contains(., "unresolved variable")]').Count -eq 1) 'Loop scope leaked'
+    $watch = $monitor.SelectNodes('//details[@data-tag="tc"]')[1].SelectNodes('details/summary')
+    Assert-Review ($watch[0].InnerText -match '2.50 s.*Signal Demo::Level') 'Signal timeout'
+    Assert-Review ($watch[1].InnerText -match 'Check ID unspecified.*Node Test / Link / Meter.*415 ms') 'Node monitor'
+    Assert-Review ($watch[2].InnerText -match 'pulse-count.*Pulse.*Level = 0.*Echo.*Minimum 0.*Maximum 3.*12 ms') 'PDU and count limits'
+    Assert-Review ($watch[3].InnerText.Contains('pulse-count') -and $watch[4].InnerText.Contains('steady')) 'Monitor ID'
+    Assert-Review ($watch[5].InnerText -match 'Incomplete.*unspecified') 'Missing deactivation ID'
+    $fault = $monitor.SelectNodes('//details[@data-tag="faultmem_dtcs"]/summary')
+    Assert-Review ($fault[0].InnerText -match 'Target Simulator.*test failed true.*pending false.*Present 001AB2.*Absent 003CD4') 'Fault status or code order'
+    Assert-Review ($fault[1].InnerText -match 'Incomplete.*occurrence unspecified.*007ABC') 'Unspecified occurrence'
     $library = Join-Path $PSScriptRoot 'fixtures\library'
     $caller = Join-Path $library 'caller.vtt'
     [xml]$alone = Read-Review $caller
@@ -179,6 +197,11 @@ try {
     Assert-Review (($focused.SelectNodes('//details[@data-tag="tc"]/summary').InnerText -join '|') -ceq 'Test case One|Test case Two') 'Duplicate match order'
     dotnet $cli render $inputFile $out --fixture Absent 2>$null
     Assert-Review ($LASTEXITCODE -eq 1 -and [IO.File]::ReadAllText($out) -ceq $prior) 'Missing match replaced report'
+    $many = '<comment><title>Repeated</title></comment>' * 1000
+    [IO.File]::WriteAllText($inputFile, "<tt xmlns='$ns'><tc><title>Long</title>$many<future/></tc></tt>")
+    [xml]$large = Read-Review $inputFile
+    Assert-Review ($large.SelectNodes('//details[@data-tag="tc" and not(@open)]/summary[contains(., "Warnings inside")]').Count -eq 1) 'Folded warning'
+    Assert-Review ($large.SelectNodes('//details[@data-tag="comment"]/pre').Count -eq 1000) 'Large report lost XML'
     [IO.File]::WriteAllText($inputFile, "<tt xmlns='$ns'/>")
     $empty = Read-Review $inputFile
     Assert-Review ($empty.Contains('No reviewable entries')) 'Unexplained empty report'

@@ -29,11 +29,14 @@ dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/values.vtt loc
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/operations.vtt local-output/operations.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/calls.vtt local-output/calls.html
 dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/diagnostics.vtt local-output/diagnostics.html
+dotnet viewer/bin/Release/net9.0/Viewer.dll render tests/fixtures/monitoring.vtt local-output/monitoring.html
 ```
 
 Case references show the invocation ID and typed arguments. Expand a call to follow a matching definition in the report. Case lists retain the source value order, range settings and structured list references. No combinations are generated or executed. External cases have the same **External** badge as external functions.
 
 Diagnostic summaries distinguish request parameters, response checks, copy destinations and timing settings. They describe what the test specifies. Comments and inline CAPL appear as text. Reports show the original message and its ordered objects without substituting values.
+
+The monitoring example covers loop bounds, nested iteration, compound conditions, signal availability, node activity, PDU counting, check deactivation and fault memory. Check IDs and raw trouble codes are preserved as written. A deactivation without a usable ID stays incomplete. Expand an entry to inspect the source before relying on a shortened object label.
 
 ### Optional cross-file lookup
 
@@ -47,6 +50,8 @@ dotnet viewer/bin/Release/net9.0/Viewer.dll validate tests/fixtures/library --li
 Only a unique active export matching the name and ordered parameter types is shown as a candidate. A local name takes priority. The viewer never opens paths supplied by the XML. It does not infer a project dependency or execute linked code.
 
 ### Navigate or narrow a report
+
+Reports with at least 1,000 entries initially fold inline cases and definitions. A **Warnings inside** badge marks folded headings with warnings below them. Folding affects the initial view only. Use a title filter to reduce the size of the file itself.
 
 Use the expandable index to jump to a fixture, case, sequence or definition. Each warning count links to the first occurrence of that element. **Show only warnings and their parents** hides unaffected entries until unchecked. Reports use local anchors and CSS, with no JavaScript.
 

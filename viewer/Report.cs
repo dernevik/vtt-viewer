@@ -6,6 +6,7 @@ namespace Viewer;
 
 static class Report
 {
+    const int LargeReportEntries = 1000;
     static string Escape(string value) => WebUtility.HtmlEncode(value);
 
     static bool HasWarning(Item item) => item.Unsupported || item.Status == Status.Unknown;
@@ -64,6 +65,8 @@ static class Report
             """);
         if (selection != null)
             html.Append($"<p>{Escape(selection.Description)}. Counts cover matching subtrees and parent headings. Other steps, including parent setup, may be omitted.</p>");
+        if (items.Count >= LargeReportEntries)
+            html.Append("<p>Large report. Expand a case or definition to review its steps. Headings with warnings inside are marked.</p>");
         html.Append($"<strong>{counts.GetValueOrDefault("tf")} fixtures · {counts.GetValueOrDefault("tc")} inline cases · ");
         html.Append($"{items.Count(i => Table.IsCase(i.Tag) && i.Tag != "tc")} case calls or lists · ");
         html.Append($"{counts.GetValueOrDefault("tc_definition")} case definitions · {counts.GetValueOrDefault("function_definition")} function definitions</strong>");
@@ -106,8 +109,12 @@ static class Report
         bool section = Table.Sections.ContainsKey(item.Tag);
         html.Append($"\n<details id=\"{id}\" data-tag=\"{Escape(item.Tag)}\" data-status=\"{item.Status}\"");
         if (warningPath.Contains(item.Source)) html.Append(" class=\"warning-path\"");
-        if (section || item.Children.Count > 0) html.Append(" open=\"open\"");
+        bool folded = ids.Count >= LargeReportEntries &&
+            item.Tag is "tc" or "tc_definition" or "function_definition" or "ts_definition";
+        if (!folded && (section || item.Children.Count > 0)) html.Append(" open=\"open\"");
         html.Append("><summary>");
+        if (folded && warningPath.Contains(item.Source) && !HasWarning(item))
+            html.Append("<span class=\"warn\">Warnings inside</span>");
         var flag = item.Status switch {
             Status.Inactive => "Inactive",
             Status.Inherited => "Inactive parent",
